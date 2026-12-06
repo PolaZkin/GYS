@@ -332,7 +332,7 @@ a{color:#cfd4dc}
 #brake .knob{background:linear-gradient(#ff6a55,#8e1d12)}#gas .knob{background:linear-gradient(#e8ebf0,#6f7682)}
 #report{padding:8px 4px;font-size:15px}
 #report.alarm{background:#b5231d;color:#fff;animation:blink 1s steps(2,jump-none) infinite}
-@keyframes blink{50%{background:#5c100c}}
+@keyframes blink{50%{filter:brightness(.6)}}
 @media(prefers-reduced-motion:reduce){#report.alarm{animation:none}}
 #route{columns:2;column-gap:10px;margin:0 0 10px;padding:8px 10px;list-style:none;border:1px solid #6f7682;border-radius:12px;text-align:left;font-size:14px;line-height:1.5;counter-reset:s}
 #route li{counter-increment:s;break-inside:avoid;white-space:nowrap}#route li::before{content:counter(s)&quot;. &quot;;color:#8a919e}
@@ -340,7 +340,7 @@ a{color:#cfd4dc}
 canvas{touch-action:pan-y}
 .box{border:2px solid #e9d34a;border-radius:12px;padding:10px 12px;margin:10px 0 0;background:#171a20;text-align:left}
 .box[hidden]{display:none}.box b{display:block;margin-bottom:6px}.box button{display:block;width:100%;padding:12px 10px;margin-top:8px;text-align:left;font-size:15px;touch-action:manipulation}
-#cabin{position:relative}
+#cabin{position:relative;overflow:hidden;border-radius:12px}
 #cabin .lever{position:absolute;bottom:1.5%;top:47%;width:17%;box-sizing:border-box;padding:0;display:flex;flex-direction:column;align-items:center;font:700 10px/1.1 sans-serif;border-radius:10px}
 #brake{left:.7%}#gas{right:.7%}
 #cabin .slot{flex:1;height:auto;width:10px;margin:14px 0 12px}
@@ -351,7 +351,17 @@ canvas{touch-action:pan-y}
 #cabin .slot{background:repeating-linear-gradient(#05070a 0 9px,#242933 9px 10px)}
 #cabin .knob{box-shadow:0 6px 8px #000c,inset 0 3px 3px #fff8,inset 0 -3px 3px #0006}
 #cabin #report{background-image:linear-gradient(#ffffff1c,#0000);box-shadow:inset 0 0 0 2px #05070a,0 4px 8px #000a}
+#cabin #report{left:37%;width:26%;bottom:1.5%;height:20%;padding:6px 3px 0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;font:700 9px/1.1 monospace;color:#9dffb0;
+  border:2px solid #6f7682;border-radius:9px 9px 14px 14px;overflow:visible;opacity:1;
+  background:linear-gradient(#06200e,#06200e) 50% 4px/86% 27px no-repeat,linear-gradient(90deg,#15171c,#3a4049 50%,#15171c)}
+#cabin #report:disabled{color:#6fae7e}
+#cabin #report::before{content:&quot;&quot;;position:absolute;right:9px;bottom:100%;width:7px;height:26px;border-radius:4px 4px 0 0;background:linear-gradient(90deg,#05070a,#4a505a,#05070a)}
+#cabin #report::after{content:&quot;&quot;;position:absolute;left:12%;right:12%;top:35px;bottom:6px;border-radius:5px;background:radial-gradient(circle,#000 1.4px,#0000 1.8px) 0 0/6px 6px}
+#cabin #report.alarm{color:#fff;background:linear-gradient(#b5231d,#b5231d) 50% 4px/86% 27px no-repeat,linear-gradient(90deg,#3c0f0c,#8e2018 50%,#3c0f0c);animation:blink 1s steps(2,jump-none) infinite}
 #cabin.side .lever{top:73%}#cabin.side .slot{margin:9px 0 8px}
+.wide{display:block;width:100%;padding:10px;margin-top:8px;font-size:15px;touch-action:manipulation}
+.wide:disabled{opacity:.45}
+.row5{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.box .row5 button{text-align:center;padding:12px 0}.box button.sel{background:#cfd4dc;color:#111317}.box button.sig{border-color:#ff4433;border-width:2px}
 </style>
 </head>
 <body>
@@ -364,8 +374,15 @@ canvas{touch-action:pan-y}
 <div class=&quot;lever&quot; id=&quot;gas&quot; role=&quot;slider&quot; tabindex=&quot;0&quot; aria-label=&quot;Рычаг тяги&quot;><div class=&quot;slot&quot;><div class=&quot;knob&quot;></div></div><span></span></div>
 </div>
 <button type=&quot;button&quot; id=&quot;view&quot; style=&quot;display:block;width:100%;padding:10px;margin-top:10px&quot;>ВИД СБОКУ</button>
+<button type=&quot;button&quot; class=&quot;wide&quot; id=&quot;helper&quot;>ПОМОЩНИКА НА ПЕРРОН</button>
 <p id=&quot;msg&quot;>Разгонись и встань носом ровно у знака «СТОП».</p>
+<div class=&quot;box&quot; id=&quot;task&quot; hidden style=&quot;white-space:pre-line;border-color:#d8231b&quot;></div>
+<div class=&quot;box&quot; id=&quot;cams&quot; hidden></div>
+<div class=&quot;box&quot; id=&quot;tb&quot; hidden></div>
+<div class=&quot;box&quot; id=&quot;acts&quot; hidden></div>
+<div class=&quot;box&quot; id=&quot;sum&quot; hidden></div>
 <div class=&quot;box&quot; id=&quot;ev&quot; hidden role=&quot;alert&quot;></div>
+<button type=&quot;button&quot; class=&quot;wide&quot; id=&quot;fresh&quot;>НОВЫЙ РЕЙС</button>
 <script>
 const $=id=>document.getElementById(id),x=$('c').getContext('2d');
 const keys={gas:false,brake:false};
@@ -392,35 +409,53 @@ function ground(m){
 const water=()=>{const t=TRUSS[leg()];return t?[target*t[0],target*t[1]]:null;};
 const nearWater=m=>{const w=water();return !!w&amp;&amp;m>w[0]-30&amp;&amp;m<w[1]+30;};
 // платформы: та, от которой отправились, остаётся позади
-const stations=()=>[{m:target,name:here()}].concat(prevStop===null||done?[]:[{m:prevStop,name:prevName}]);
+const stations=()=>[{m:target,name:here(),i:leg()+1}].concat(prevStop===null||done?[]:[{m:prevStop,name:prevName,i:station-1}]);
+// в городе крытый переход, в лесу и деревне открытый мостик или настил за платформой
+const crossType=i=>{const k=STOPS[i][2];return k==='city'||k==='town'?'closed':i%2?'open':'ground';};
+const crossings=()=>stations().map(s=>({m:crossType(s.i)==='ground'?s.m+16:s.m-90,type:crossType(s.i)}));
 const here=()=>STOPS[leg()+1][0];
-let pos,speed,time,target,done,station=1,score=0,last=0;
-function reset(){$('ev').hidden=true;ev=null;show=null;evWhen=null;
-  if(station>LAST){station=1;score=0;}
+let pos,speed=0,time,target,done,station=1,score=0,last=0;
+function reset(){$('ev').hidden=true;ev=null;show=null;for(const id of ['cams','tb','acts','sum','task'])$(id).hidden=true;crit=false;volt='on';tbOpen=false;camShow=null;seenCams=[];evWhen=null;
+  if(station>LAST){station=1;score=0;tally=0;stats=blank();lastZ=1;}
   if(station===1){base+=100000;prevStop=0;prevName=STOPS[0][0];speed=0;}
-  else{prevStop=target-pos;prevName=STOPS[station-1][0];base+=pos;}
+  else{prevStop=pos===undefined?0:target-pos;prevName=STOPS[station-1][0];base+=pos||0;}
   pos=0;time=0;done=false;
   setLever('gas',0);setLever('brake',0);
-  setTimeout(()=>{intruder=reported=false;spots=[];found=[];$('report').classList.remove('alarm');$('report').disabled=true;$('report').innerHTML='РАЦИЯ<br>СООБЩИТЬ ТБ';
+  setTimeout(()=>{intruder=reported=false;spots=[];found=[];fake=0;fakeSeen=false;harsh=false;fast=false;since_=0;$('report').classList.remove('alarm');$('report').disabled=true;$('report').innerHTML='РАЦИЯ<br>СООБЩИТЬ ТБ';
     const z=station===1||station-lastZ>=3||(station>2&amp;&amp;Math.random()<.2);if(z)lastZ=station;
     when=z?.2+Math.random()*.3:null;
-    evWhen=when===null&amp;&amp;(station===2||Math.random()<.6)?.25+Math.random()*.3:null;});
-  target=900+(STOPS[station][1]-STOPS[station-1][1])*60;mark();$('msg').textContent='Следующая: '+STOPS[station][0]+'. Встань носом ровно у знака «СТОП». Очки: '+score;}
+    evWhen=when===null&amp;&amp;(station===2||Math.random()<.6)?.25+Math.random()*.3:null;guard();helper.checked=false;save();});
+  target=900+(STOPS[station][1]-STOPS[station-1][1])*60;mark();
+  chime([520,660,780]);say('Следующая станция '+STOPS[station][0].replace(' (Ленинградский)',''));$('msg').textContent='Следующая: '+STOPS[station][0]+'. Встань носом ровно у знака «СТОП». Очки: '+score;}
 const ending=()=>station>LAST?' Маршрут Москва — Тверь пройден, итог: '+score+'! Двинь рычаг, чтобы начать заново.':' Двинь рычаг, чтобы ехать дальше.';
+const MEDIC={t:'Одному из задержанных стало плохо.',stop:false,a:['Вызвать скорую на станцию по 112','Пусть посидит, само пройдёт','Отпустить его домой'],why:'После такой поездки травмы и шок видны не сразу, нужен врач.'};
+let medic=false;
+function summary(){
+  if(score>best)best=score;
+  const bad=stats.missed+stats.harsh+stats.fast+stats.errors,grade=bad===0?'Машинист первого класса':bad<=3?'Машинист второго класса':'Стажёр: есть над чем работать';
+  const box=$('sum');head(box,'Рейс Москва — Тверь: разбор');
+  box.append(Object.assign(document.createElement('div'),{style:'white-space:pre-line',textContent:[
+    'Звание: '+grade,'Очки: '+score+' (лучший результат: '+best+')','Тревог на составе: '+stats.signals+', из них с ложной меткой: '+stats.fake,
+    'Задержано: '+stats.caught+', упущено: '+stats.missed,'Помощник не пустил к составу: '+stats.blocked,
+    'Средний доклад: '+(stats.reports?Math.round(stats.answer/stats.reports)+' с после тревоги':'докладов не было'),
+    'Резких торможений: '+stats.harsh+', превышений после доклада: '+stats.fast+', ошибок в докладе: '+stats.errors].join('\n')}));
+}
 function finish(){
   done=true;
-  const miss=Math.abs(target-pos),limit=Math.round(target/32)+20;
+  const miss=Math.abs(target-pos),limit=Math.round(target/29)+22+(intruder?40:0);
   let got=Math.max(0,Math.round(100-miss*5));
   if(got&amp;&amp;time<=limit)got+=20;
-  score+=got;station++;
+  score+=got;station++;chime([660,520]);
   const note=verdict();
   $('msg').textContent=(miss<2?'Идеально! ':miss<10?'Хорошо. ':'Мимо. ')+'Промах '+miss.toFixed(1)+' м, время '+Math.round(time)+' с из '+limit+'. +'+got+', всего '+score+'.'+note+ending();mark();
+  medic=false;if(intruder&amp;&amp;reported&amp;&amp;Math.random()<.35){medic=true;ev=MEDIC;show=null;question('');}
+  if(station>LAST)summary();save();
 }
 const lever={gas:0,brake:0};
 function setLever(id,v){
   lever[id]=Math.max(0,Math.min(1,v));keys[id]=lever[id]>0;
   const el=$(id);el.querySelector('.knob').style.bottom='calc('+(lever[id]*100)+'% - 10px)';
-  el.querySelector('span').textContent=(id==='gas'?'ТЯГА\n':'ТОРМОЗ\n')+Math.round(lever[id]*100)+'%';
+  el.querySelector('span').textContent=(id==='gas'?'ТЯГА\n':'ТОРМОЗ\n')+(id==='gas'?'до '+Math.round(lever.gas*160):Math.round(lever.brake*100)+'%');
   el.setAttribute('aria-valuenow',Math.round(lever[id]*100));
   // тормоз и тяга вместе не работают
   const other=id==='gas'?'brake':'gas';if(lever[id]>0&amp;&amp;lever[other]>0)setLever(other,0);
@@ -428,28 +463,90 @@ function setLever(id,v){
 for(const id of ['gas','brake']){
   const el=$(id);let held=false;
   const from=e=>{const r=el.querySelector('.slot').getBoundingClientRect();const v=(r.bottom-e.clientY)/r.height;setLever(id,v<.08?0:v);};
-  el.addEventListener('pointerdown',e=>{e.preventDefault();if(done)reset();held=true;el.setPointerCapture(e.pointerId);from(e);});
+  el.addEventListener('pointerdown',e=>{e.preventDefault();if(done){if(ev)return;reset();}held=true;el.setPointerCapture(e.pointerId);from(e);});
   el.addEventListener('pointermove',e=>{if(held)from(e);});
   for(const t of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(t,()=>held=false);
   el.addEventListener('contextmenu',e=>e.preventDefault());
 }
-function key(e,v){const id={ArrowRight:'gas',ArrowLeft:'brake'}[e.key];if(!id)return;e.preventDefault();if(done&amp;&amp;v){if(e.repeat)return;reset();}setLever(id,v?1:0);}
+function key(e,v){const id={ArrowRight:'gas',ArrowLeft:'brake'}[e.key];if(!id)return;e.preventDefault();if(done&amp;&amp;v){if(e.repeat||ev)return;reset();}setLever(id,v?1:0);}
 // посторонний на составе: правильный ход один, доложить в ТБ
 let intruder=false,reported=false,when=null,spots=[],found=[];
+let fake=0,fakeSeen=false,harsh=false,fast=false,since_=0,tally=0;
+const marks=()=>spots.concat(fake?[fake]:[]).sort();
+const checked=()=>found.length+(fakeSeen?1:0);
+let seenCams=[],camShow=null,crit=false,volt='on',voltT=0,announced=false,alarmAt=0,tbOpen=false;
+const helper={out:false,t:0,checked:false};
+const blank=()=>({signals:0,fake:0,caught:0,missed:0,harsh:0,fast:0,errors:0,answer:0,reports:0,blocked:0});
+let stats=blank(),best=0;
+const SAVE='gys-driver';
+function save(){try{localStorage.setItem(SAVE,JSON.stringify({station,score,tally,stats,lastZ,best}));}catch(e){}}
+function load(){try{const d=JSON.parse(localStorage.getItem(SAVE));if(d){best=d.best||0;if(d.station>1&amp;&amp;d.station<=LAST){station=d.station;score=d.score;tally=d.tally;stats={...blank(),...d.stats};lastZ=d.lastZ;}}}catch(e){}}
+function button(box,label,fn,cls){const b=document.createElement('button');b.type='button';b.textContent=label;if(cls)b.className=cls;b.onclick=fn;box.append(b);return b;}
+function head(box,t){box.innerHTML='<b></b>';box.firstChild.textContent=t;box.hidden=false;}
 $('report').onclick=()=>{
-  if(!intruder||reported||done||found.length<spots.length)return;
-  reported=true;caught=[{...outfit(),panama:false},{...outfit(),panama:true}];$('report').classList.remove('alarm');$('report').textContent='ДОЛОЖЕНО';$('report').disabled=true;
-  $('msg').textContent='ТБ принял: наряд ждёт на платформе. Веди плавно и остановись у знака.';
+  if(!intruder||reported||done||tbOpen||checked()<marks().length)return;
+  tbOpen=true;say('Диспетчер слушает.');ask_count();
 };
+function wrong(t){stats.errors++;score=Math.max(0,score-10);$('msg').textContent='Диспетчер: '+t+' (-10)';}
+function ask_count(){
+  const box=$('tb');head(box,'ТБ: сколько посторонних подтверждено?');
+  for(const n of [1,2,3])button(box,''+n,()=>{if(n!==found.length)return wrong('не сходится, перепроверь количество.');ask_cars();});
+  box.scrollIntoView({block:'nearest'});
+}
+function ask_cars(){
+  const box=$('tb'),picked=new Set();head(box,'ТБ: в каких вагонах?');
+  const row=document.createElement('div');row.className='row5';box.append(row);
+  for(let n=1;n<=5;n++)button(row,''+n,e=>{picked.has(n)?picked.delete(n):picked.add(n);e.target.classList.toggle('sel');});
+  button(box,'Передать',()=>{if([...picked].sort().join()!==[...found].sort().join())return wrong('номера вагонов не те, наряд встанет не там.');ask_where();});
+}
+function ask_where(){
+  const box=$('tb');head(box,'ТБ: где встречать нарушителей?');
+  const opts=[['На ближайшей станции: '+here(),true],['Через две станции, чтобы не задерживаться',false],['В конце маршрута',false]].sort(()=>Math.random()-.5);
+  for(const [t,ok] of opts){const b=button(box,t,()=>{if(!ok)return wrong('тянуть нельзя, пока люди снаружи, каждая минута опасна.');finish_report();});b.dataset.ok=ok?1:0;}
+}
+function finish_report(){
+  tbOpen=false;$('tb').hidden=true;reported=true;stats.reports++;stats.answer+=time-alarmAt;since_=0;
+  caught=spots.map((n,i)=>({...outfit(),panama:i%2===1}));
+  $('report').classList.remove('alarm');$('report').textContent='ДОЛОЖЕНО';$('report').disabled=true;
+  say('Принято. Снизьте скорость до шестидесяти и тормозите плавно.');
+  $('msg').textContent='ТБ принял, наряд ждёт на станции '+here()+'. '+(crit?'Сигнал из опасной зоны: плавно остановись и запроси снятие напряжения.':'Снизь скорость до 60 км/ч и тормози плавно.');
+  actions();
+}
+function actions(){
+  const box=$('acts');head(box,crit?'Опасная зона: плавная остановка, затем запрос':'Что ещё сделать');
+  button(box,'Объявить в салоне',e=>{if(announced)return;announced=true;score+=10;e.target.disabled=true;say('Уважаемые пассажиры, не открывайте окна и двери и не пытайтесь помочь самостоятельно.');$('msg').textContent='Пассажиров предупредили: окна и двери не открывать, самим не лезть. +10';});
+  if(crit)button(box,'Запросить снятие напряжения',e=>{
+    if(volt!=='on')return;
+    if(speed>.3){$('msg').textContent='Диспетчер: сначала плавно остановите поезд.';return;}
+    volt='off';voltT=0;e.target.disabled=true;setLever('gas',0);say('Напряжение снимаем. Ждите подтверждения.');$('msg').textContent='Напряжение снято. Стой и жди подтверждения, тяга заблокирована.';
+  }).id='voltbtn';
+}
 function alarm(){
   intruder=true;when=null;$('report').disabled=true;found=[];
-  // два сигнала в разных вагонах
-  spots=[1,2,3,4,5].sort(()=>Math.random()-.5).slice(0,2);
-  $('msg').textContent='Камера: на составе двое посторонних! Открой ВИД СБОКУ, найди вагоны с портретами и тапни по ним.';
+  // от одного до трёх посторонних; иногда есть лишний ложный сигнал
+  const cars=[1,2,3,4,5].sort(()=>Math.random()-.5),count=1+Math.floor(Math.random()*3);
+  spots=cars.slice(0,count);fake=Math.random()<.4?cars[count]:0;fakeSeen=false;harsh=fast=false;since_=0;
+  seenCams=[];camShow=null;crit=Math.random()<.3;volt='on';announced=false;alarmAt=time;tbOpen=false;stats.signals++;if(fake)stats.fake++;
+  $('msg').textContent='Тревога на составе! Проверь камеры вагонов (кнопки ниже). Тормози плавно.';
+  cameras();
+}
+function cameras(){
+  const box=$('cams');head(box,'Камеры вагонов: посмотри каждую');const row=document.createElement('div');row.className='row5';box.append(row);
+  for(let n=1;n<=5;n++)button(row,''+n,e=>look_cam(n,e.target));
+}
+function look_cam(n,btn){
+  if(!intruder||reported||done)return;
+  if(!seenCams.includes(n))seenCams.push(n);
+  camShow={n,until:performance.now()+3500};camMode='big';view='cab';look=goal=0;$('cabin').classList.remove('side');$('view').textContent='ВИД СБОКУ';
+  const hit=marks().includes(n);if(btn){btn.classList.add(hit?'sig':'sel');}
+  $('msg').textContent='Вагон '+n+(hit?': есть сигнал.':': чисто.')+(seenCams.length<5?' Проверь остальные камеры.':' Камеры пройдены. Открой ВИД СБОКУ и проверь метки «?».');
 }
 function verdict(){
   if(!intruder)return '';
-  if(reported){score+=50;return ' ТБ задержала нарушителей на платформе: +50.';}
+  $('cams').hidden=$('tb').hidden=$('acts').hidden=true;tbOpen=false;camShow=null;
+  let extra='';if(crit&amp;&amp;volt!=='cleared'){score=Math.max(0,score-20);extra=' Напряжение не запросил: -20.';}
+  if(reported)stats.caught+=spots.length;else stats.missed+=spots.length;
+  if(reported){tally+=spots.length;score+=30*spots.length;return ' ТБ задержала на платформе: '+spots.length+' (+'+30*spots.length+'), всего за рейс '+tally+'.'+extra;}
   score=Math.max(0,score-50);return ' Ты не доложил про посторонних: -50. Для них это смертельно опасно.';
 }
 window.forceIntruder=alarm;
@@ -460,17 +557,20 @@ const EVENTS=[
  {id:'door',t:'Датчик: дверь вагона не закрыта на ходу!',stop:true,a:['Остановиться, доложить и не ехать, пока не закроют','Быстро доехать так до станции','Попросить пассажира придержать дверь'],why:'Из открытой двери на ходу можно выпасть.'}];
 let ev=null,evWhen=null,evNext=0,lastZ=1,show=null;
 function incident(){
-  evWhen=null;ev=EVENTS[evNext++%EVENTS.length];show={id:ev.id,end:0};goal=0;pan=0;setLever('gas',0);setLever('brake',0);
+  evWhen=null;ev=EVENTS[evNext++%EVENTS.length];show={id:ev.id,end:0};goal=0;pan=0;
+  $('msg').textContent='';question('Происшествие! Поезд ждёт твоего решения.');
+}
+function question(note){setLever('gas',0);setLever('brake',0);
   const box=$('ev');box.innerHTML='<b></b>';box.firstChild.textContent=ev.t+' Что делаешь?';
   ev.a.map((t,i)=>[Math.random(),t,i]).sort((a,b)=>a[0]-b[0]).forEach(([,t,i])=>{
     const q=document.createElement('button');q.type='button';q.textContent=t;q.dataset.ok=i===0?1:0;q.onclick=()=>answer(i===0);box.append(q);});
-  box.hidden=false;box.scrollIntoView({block:'nearest'});$('msg').textContent='Происшествие! Поезд ждёт твоего решения.';
+  box.hidden=false;box.scrollIntoView({block:'nearest'});$('msg').textContent+=' '+note;
 }
 function answer(ok){
   if(!ev)return;
   score=Math.max(0,score+(ok?30:-30));if(ev.stop)speed=0;
   $('msg').textContent=(ok?'Верно: +30. ':'Неверно: -30. Правильно: '+ev.a[0].toLowerCase()+'. ')+ev.why+' Очки: '+score+'.';
-  ev=null;$('ev').hidden=true;if(show)show.end=performance.now();
+  ev=null;$('ev').hidden=true;if(show)show.end=performance.now();if(station>LAST&amp;&amp;done)summary();save();
 }
 window.forceIncident=incident;
 // портрет-ориентировка с камеры: только голова и плечи
@@ -526,6 +626,32 @@ function strip(par,line_,step,k,seed){
     item(kindAt(m,rnd(i*7.13+seed)),rnd(i+seed),X,line_,k);
   }
 }
+// прохожий: рост h в пикселях, внешность по номеру
+function passerby(X,Y,h,n,walk){
+  if(h<5)return;
+  const u=h/70,step=walk?Math.sin(performance.now()/170+n)*7:3;
+  const top=['#2f5d8a','#c8332a','#3f7a4a','#d9a13a','#5a4a7a','#3a3f47','#b9bec6','#7a4a2a'][mod(n,8)],low=['#23262c','#33466b','#5a5148'][mod(n,3)];
+  line(low,6*u,X-3*u,Y-28*u,X-4*u-step*u,Y);line(low,6*u,X+3*u,Y-28*u,X+4*u+step*u,Y);
+  rr(X-9*u,Y-53*u,18*u,28*u,6*u,top);line(top,4.5*u,X-8*u,Y-49*u,X-12*u+step*u*.5,Y-30*u);line(top,4.5*u,X+8*u,Y-49*u,X+12*u-step*u*.5,Y-30*u);
+  circ(X,Y-61*u,7*u,'#caa184');rr(X-7.5*u,Y-70*u,15*u,7*u,3.5*u,['#2b2118','#6b4a2a','#14161a','#8a8d92','#c8a060'][mod(n,5)]);
+  if(mod(n,4)===1)rr(X+10*u,Y-30*u,9*u,12*u,2*u,'#2b2118');
+}
+// люди на платформах и пешеходы в городе, вид сбоку
+function peopleSide(){
+  const sx=m=>NOSE+(m-pos)*K+pan;
+  for(const st of stations())for(let i=0;i<22;i++){
+    const m=st.m-164+i*7.7+rnd(i+st.i)*3,X=sx(m),far=i%2;if(X<-20||X>660||rnd(i*5+st.i)<.2)continue;
+    passerby(X,far?254:288,far?34:46,i*3+st.i,false);
+  }
+}
+function walkersSide(){
+  for(let w=Math.floor((W()-90)/9)*9;w<W()+60;w+=9){
+    const n=Math.round(w/9),m=w-base+Math.sin(performance.now()/4000+n)*4,X=sx_(m);
+    if(X<-20||X>660||rnd(n*11)<.55||nearWater(m)||kindAt(m,rnd(n))==='forest'||stations().some(s=>m>s.m-180&amp;&amp;m<s.m+30))continue;
+    passerby(X,262,30,n,true);
+  }
+}
+const sx_=m=>NOSE+(m-pos)*K+pan;
 function scenery(){
   const sky=x.createLinearGradient(0,0,0,250);sky.addColorStop(0,'#8fb4d6');sky.addColorStop(1,'#dfe9ef');x.fillStyle=sky;x.fillRect(0,0,640,360);
   for(let i=0;i<4;i++){const X=mod(i*210-W()*.15,840)-100;x.fillStyle='#ffffff99';x.beginPath();x.ellipse(X,40+i%2*26,52,13,0,0,6.283);x.ellipse(X+30,32+i%2*26,30,13,0,0,6.283);x.fill();}
@@ -634,34 +760,127 @@ function pantograph(X){
 function hud(){
   rr(10,10,208,86,10,'#0b0d12cc');x.textAlign='left';x.fillStyle='#fff';x.font='bold 34px sans-serif';x.fillText(Math.round(speed*3.6),22,48);
   x.font='14px sans-serif';x.fillText('км/ч',96,48);x.fillText('До остановки: '+(Math.round(target-pos)||0)+' м',22,70);x.fillText('Время: '+Math.round(time)+' с',22,88);
-  rr(10,100,208,6,3,'#0b0d1266');rr(10,100,Math.max(3,208*speed/50),6,3,speed>40?'#ff6a2a':'#f1f4f8');
+  rr(10,100,208,6,3,'#0b0d1266');rr(10,100,Math.max(3,208*speed/(160/3.6)),6,3,speed>39?'#ff6a2a':'#f1f4f8');
 }
 // вид из кабины: простая перспектива, d это расстояние вперёд в метрах
 const F=420,HOR=150,EYE=3;
 const pt=(X,Y,d)=>[320+F*X/d,HOR+F*(EYE-Y)/d];
 function quad(c,a,b,e,f){poly(c,...a,...b,...e,...f);}
 function seg(c,w,a,b){line(c,w,...a,...b);}
+// салон вагона глазами камеры: проход, ряды кресел, окна, пассажиры
+function salon(X,Y,w,h,bag){
+  x.save();x.beginPath();x.rect(X,Y,w,h);x.clip();
+  const vx=X+w/2,vy=Y+h*.36,P=(u,v,d)=>[vx+u*w/d,vy+v*h/d];
+  const q=(c,a,b,e,f)=>poly(c,...a,...b,...e,...f);
+  x.fillStyle='#8d959f';x.fillRect(X,Y,w,h);
+  q('#e8ecef',P(-.62,-.4,1),P(.62,-.4,1),P(.62,-.4,6),P(-.62,-.4,6));
+  q('#4b515b',P(-.62,.66,1),P(.62,.66,1),P(.62,.66,6),P(-.62,.66,6));
+  q('#6b727d',P(-.12,.66,1),P(.12,.66,1),P(.12,.66,6),P(-.12,.66,6));
+  for(const side of [-1,1]){
+    q('#c3c9d0',P(side*.62,-.4,1),P(side*.62,.66,1),P(side*.62,.66,6),P(side*.62,-.4,6));
+    for(let d=1.2;d<5.6;d+=1.1){
+      q('#8fb4d6',P(side*.62,-.18,d),P(side*.62,.16,d),P(side*.62,.16,d+.75),P(side*.62,-.18,d+.75));
+      const t=(W()*.12+d*3)%1;q('#3d6145',P(side*.62,.04,d+t*.5),P(side*.62,.16,d+t*.5),P(side*.62,.16,d+t*.5+.2),P(side*.62,.02,d+t*.5+.2));
+    }
+    line('#ffffff',1.5,...P(side*.3,-.39,1),...P(side*.3,-.39,6));line('#c9b23a',1,...P(side*.44,-.12,1),...P(side*.44,-.12,6));
+  }
+  rr(...P(-.13,-.2,6),w*.043,h*.143,1,'#5a616c');rr(...P(-.09,-.34,6),w*.03,h*.03,1,'#1a0d03');
+  for(let d=5;d>=1.2;d-=.75)for(const side of [-1,1]){
+    const [a,b]=P(side*.38,.16,d),sw=w*.34/d,sh=h*.46/d;
+        rr(a-sw/2,b+sh*.18,sw,sh*.86,sw*.16,'#23446b');rr(a-sw*.36,b+sh*.12,sw*.72,sh*.2,sw*.1,'#c8332a');line('#4d78a8',Math.max(1,sw*.07),a-sw*.3,b+sh*.45,a+sw*.3,b+sh*.45);
+    const n=Math.round(d*4)*3+side+7;
+    if(n%4!==0){const sway=Math.sin(performance.now()/600+n)*speed*sw*.001;
+      rr(a-sw*.3,b+sh*.04,sw*.6,sh*.3,sw*.14,['#c8332a','#3f7a4a','#d9a13a','#5a4a7a','#3a3f47','#2f8a8a'][mod(n,6)]);
+      circ(a+sway,b-sh*.07,sw*.19,'#caa184');rr(a-sw*.2+sway,b-sh*.2,sw*.4,sh*.14,sw*.18,['#2b2118','#6b4a2a','#14161a','#8a8d92','#c8a060'][mod(n,5)]);
+      if(n%5===1)rr(a-sw*.08,b+sh*.14,sw*.16,sh*.14,2,'#9fe0ff');}
+  }
+  for(const [u,d,n] of [[-.1,4.4,2],[.09,3.1,5]]){const [a,b]=P(u,.66,d);passerby(a+Math.sin(performance.now()/700+n)*speed*.02,b,h*.92/d,n,false);}
+  if(bag){const [a,b]=P(.02,.62,1.7),k=w*.1;rr(a-k,b-k*1.1,k*2,k*1.2,k*.25,'#2b2118');x.strokeStyle='#2b2118';x.lineWidth=k*.18;x.beginPath();x.arc(a,b-k*1.05,k*.45,3.14,6.283);x.stroke();
+    x.strokeStyle=Math.floor(performance.now()/300)%2?'#ff3b2f':'#ffb02f';x.lineWidth=2;x.strokeRect(a-k*1.3,b-k*1.8,k*2.6,k*2.1);}
+  for(let i=Y+3;i<Y+h;i+=4)line('#00000016',1,X,i,X+w,i);
+  x.restore();
+}
+let camMode='salon';
 // монитор бортовой камеры: взгляд назад вдоль состава
+function board_cam(X,Y){
+  // широкоугольная камера в зеркале головы смотрит назад; z это метры назад вдоль состава
+  const F=112,vx=X+60,vy=Y+32,cy=3.7,WALL=1.45,P=(a,b,z)=>[vx+F*a/z,vy+F*(cy-b)/z];
+  const q=(c,...p)=>poly(c,...p.flat()),ln=(c,w,a,b)=>line(c,w,...a,...b);
+  const sky=x.createLinearGradient(0,Y,0,vy);sky.addColorStop(0,'#7ea6c9');sky.addColorStop(1,'#e2eaef');x.fillStyle=sky;x.fillRect(X,Y,170,110);
+  forest(W()*.6,vy+1,9,7,'#7d978a');
+  x.fillStyle=ground(pos-40);x.fillRect(X,vy,170,110-(vy-Y));
+  // два пути на общей щебёнке
+  q('#7b746c',P(-4.6,0,1.5),P(-4.6,0,300),P(5,0,300),P(5,0,1.5));
+  for(let z=48-mod(-W(),1.6);z>1.6;z-=1.6)for(const c of [-2.5,2.75])q('#42352b',P(c-1.3,0,z),P(c+1.3,0,z),P(c+1.3,0,z+.45),P(c-1.3,0,z+.45));
+  for(const r of [-3.26,-1.74,1.99,3.51]){q('#5d544e',P(r-.09,.05,1.5),P(r+.09,.05,1.5),P(r+.03,.05,300),P(r-.03,.05,300));ln('#e6ebf0',.8,P(r,.18,1.5),P(r,.18,300));}
+  // окрестности и опоры, дальние раньше
+  for(let i=20;i>=0;i--){
+    const n=Math.floor(W()/10)-i,z=W()-n*10+2,m=n*10-base;if(z<6)continue;
+    if(!nearWater(m)){const p=P(-12-rnd(n+4)*9,-1.9*urban(m),z);item(kindAt(m,rnd(n*3.7)),rnd(n*2),p[0],p[1],F/z);}
+    if(n%5===0){ln('#8b857c',Math.max(.8,26/z),P(-5.4,0,z),P(-5.4,6.8,z));ln('#55504a',Math.max(.5,9/z),P(-5.4,6.4,z),P(-2.5,5.9,z));}
+  }
+  ln('#3a3d42',.8,P(-2.5,5.9,3),P(-2.5,5.9,300));
+  // платформа за соседним путём
+  for(const st of stations()){
+    const a=Math.max(2,pos-(st.m+8)),b=Math.min(260,pos-(st.m-170));if(b<=a)continue;
+    q('#a9adb4',P(-8.6,1.1,a),P(-8.6,1.1,b),P(-4.5,1.1,b),P(-4.5,1.1,a));q('#6c7078',P(-4.5,0,a),P(-4.5,0,b),P(-4.5,1.1,b),P(-4.5,1.1,a));q('#e9d34a',P(-4.85,1.12,a),P(-4.85,1.12,b),P(-4.5,1.12,b),P(-4.5,1.12,a));
+    for(let z=b-5;z>Math.max(a,7);z-=8){ln('#4c515a',Math.max(.7,14/z),P(-8,1.1,z),P(-8,4.6,z));const p=P(-5.4-rnd(Math.round(z)+st.i)*2,1.1,z+3);passerby(p[0],p[1],F*1.75/(z+3),Math.round((pos-z)/8)+st.i*31,false);}
+  }
+  // борт состава: цельная стенка, лента окон, наклонные красные порталы дверей
+  const strip_=(c,y0,y1,z0,z1,d0=0,d1=0)=>q(c,P(WALL+d0,y1,z0),P(WALL+d1,y1,z1),P(WALL+d1,y0,z1),P(WALL+d0,y0,z0));
+  const slant=(c,y0,y1,a0,b0,a1,b1)=>q(c,P(WALL,y1,a1),P(WALL,y1,b1),P(WALL,y0,b0),P(WALL,y0,a0));
+  const st_=stage(),door_open=st_&amp;&amp;st_.id==='door'?1-st_.k:0;
+  for(let n=4;n>=0;n--){
+    const z0=1.5+n*26,z1=z0+25.2;
+    strip_('#101216',.9,4.2,z1,z1+.8);
+    const body=x.createLinearGradient(0,P(WALL,4.4,z0+2)[1],0,P(WALL,.7,z0+2)[1]);body.addColorStop(0,'#f3f5f8');body.addColorStop(.5,'#bfc5cd');body.addColorStop(1,'#7d848f');
+    strip_(body,.95,4.2,z0,z1);
+    q('#9aa1ab',P(WALL,4.2,z0),P(WALL,4.2,z1),P(WALL+.7,4.6,z1),P(WALL+.7,4.6,z0));
+    strip_('#3a3f47',.55,.95,z0,z1);
+    strip_('#1a222d',2.15,3.45,z0+.4,z1-.4);
+    strip_('#6f9cc0',3.0,3.35,z0+.6,z1-.6);
+    for(let a=1.6;a<24.5;a+=1.7)ln('#aab1bb',Math.max(.5,5/(z0+a)),P(WALL,2.15,z0+a),P(WALL,3.45,z0+a));
+    [4,18.4].forEach((a,i)=>{
+      slant('#d8261c',.95,4.2,z0+a-.9,z0+a+2.3,z0+a+.3,z0+a+3.5);
+      const open=n===2&amp;&amp;i===0?door_open:0;
+      strip_('#a81c14',1.05,3.55,z0+a+.4,z0+a+2.2);
+      if(open>.05)strip_('#05070a',1.1,3.5,z0+a+1.3-open*.9,z0+a+1.3+open*.9);
+      else{for(const o of [.5,1.4])strip_('#141b24',2.15,3.35,z0+a+o,z0+a+o+.7);ln('#5c0e09',.8,P(WALL,1.05,z0+a+1.3),P(WALL,3.55,z0+a+1.3));}
+    });
+    strip_('#d8261c',1.45,1.62,z0,z1);
+    ln('#ffffff',.8,P(WALL,3.6,z0),P(WALL,3.6,z1));
+    // тележки видны под юбкой вскользь, поэтому колёса узкие
+    for(const a of [2.2,4.4,20.4,22.6]){const z=z0+a,p=P(WALL,.55,z),r=F*.42/z;x.fillStyle='#14161a';x.beginPath();x.ellipse(p[0],p[1],Math.max(.5,r*.28),Math.max(.8,r),0,0,6.283);x.fill();}
+    strip_('#2b2f36',.62,.9,z0+7,z0+16);
+  }
+  // корпус самой камеры и виньетка объектива
+  q('#14161a',[X+170,Y],[X+170,Y+20],[X+152,Y+12],[X+140,Y]);
+  const v=x.createRadialGradient(X+85,Y+55,50,X+85,Y+55,110);v.addColorStop(0,'#0000');v.addColorStop(1,'#000a');x.fillStyle=v;x.fillRect(X,Y,170,110);
+}
 function cctv(X,Y){
   const warn=intruder&amp;&amp;!reported&amp;&amp;!done,blink=Math.floor(performance.now()/350)%2;
   rr(X-5,Y-5,176,116,8,'#8a919e');rr(X-2,Y-2,170,110,6,'#05070a');
   x.save();x.beginPath();x.rect(X+2,Y+2,162,102);x.clip();
-  const g=x.createLinearGradient(0,Y,0,Y+104);g.addColorStop(0,'#9fb0ad');g.addColorStop(.45,'#7d8c86');g.addColorStop(1,'#333d39');x.fillStyle=g;x.fillRect(X,Y,170,106);
-  const vx=X+52,vy=Y+42,P=(u,v)=>[vx+(X+185-vx)*u,vy+v*u];
-  poly('#48524e',vx,vy,X-20,Y+106,X+175,Y+106);
-  for(const o of [-8,22]){line('#c9d2ce',1.5,vx,vy,X+o,Y+110);line('#c9d2ce',1.5,vx,vy,X+o+30,Y+110);}
-  quad('#c3cbc8',P(0,-30),P(1,-30),P(1,48),P(0,48));
-  quad('#7f8a86',P(0,-30),P(1,-30),P(1,-22),P(0,-22));
-  quad('#b0453c',P(0,22),P(1,22),P(1,29),P(0,29));
-  for(let i=0;i<9;i++){const a=Math.pow(.72,i),b=a*.84;quad(i%3===1?'#8d2f28':'#1b2523',P(a,-14),P(b,-14),P(b,i%3===1?44:14),P(a,i%3===1?44:14));}
-  const t=(W()*.04)%1;for(let i=0;i<5;i++){const u=(i+t)/5,w=u*u;line('#222a27',1+w*3,vx-w*75,vy+w*64,vx-w*55,vy+w*64);}
-  for(let i=Y+4;i<Y+104;i+=4)line('#00000022',1,X,i,X+170,i);
+  board_cam(X,Y);
+  for(let i=Y+4;i<Y+104;i+=4)line('#00000014',1,X,i,X+170,i);
   if(warn){x.strokeStyle=blink?'#ff3b2f':'#ffb02f';x.lineWidth=2;
     for(const [a,b,c,d] of [[66,8,1,1],[158,8,-1,1],[66,82,1,-1],[158,82,-1,-1]]){x.beginPath();x.moveTo(X+a+c*14,Y+b);x.lineTo(X+a,Y+b);x.lineTo(X+a,Y+b+d*14);x.stroke();}
     rr(X+16,Y+86,134,15,3,'#b5231d');x.fillStyle='#fff';x.font='bold 10px sans-serif';x.textAlign='center';x.fillText('ДВИЖЕНИЕ СНАРУЖИ',X+83,Y+97);}
+  if(camShow){
+    const g_=x.createLinearGradient(0,Y,0,Y+106);g_.addColorStop(0,'#8fb4d6');g_.addColorStop(1,'#5a5f68');x.fillStyle=g_;x.fillRect(X,Y,170,106);
+    x.save();x.translate(X+13,Y-80);x.scale(.57,.57);car(0,false);x.restore();
+    const hit=marks().includes(camShow.n);
+    if(hit){x.strokeStyle=blink?'#ff3b2f':'#ffb02f';x.lineWidth=2;x.strokeRect(X+10,Y+18,150,70);}
+    rr(X+18,Y+88,130,15,3,hit?'#b5231d':'#1f8a4c');text(hit?(crit?'СИГНАЛ: ОПАСНАЯ ЗОНА':'ЕСТЬ СИГНАЛ'):'ЧИСТО',X+83,Y+99,9,'#fff');
+    x.restore();x.fillStyle='#fff';x.font='9px monospace';x.textAlign='left';x.fillText('КАМЕРА ВАГОНА '+camShow.n,X+8,Y+13);return;
+  }
+  const inside=camMode==='salon'&amp;&amp;!warn;
+  if(inside)salon(X,Y,166,106,false);
   x.restore();
-  x.font='9px monospace';x.textAlign='left';x.fillStyle='#fff';x.fillText('КАМ 2  БОРТ',X+8,Y+13);
+  rr(X+4,Y+4,84,23,3,'#00000099');
+  x.font='9px monospace';x.textAlign='left';x.fillStyle='#fff';x.fillText(inside?'КАМ 1  САЛОН':'КАМ 2  БОРТ',X+8,Y+13);
   x.fillText('00:'+String(Math.floor(time/60)).padStart(2,'0')+':'+String(Math.floor(time%60)).padStart(2,'0'),X+8,Y+23);
+  if(!warn){rr(X+104,Y+90,58,13,3,'#00000099');x.fillStyle='#fff';x.textAlign='center';x.fillText('ТАП: КАМ',X+133,Y+100);x.textAlign='left';}
   x.fillStyle='#ff3b2f';if(blink){x.beginPath();x.arc(X+132,Y+10,3,0,6.283);x.fill();}x.fillText('REC',X+138,Y+13);
   if(warn){x.strokeStyle=blink?'#ff3b2f':'#05070a';x.lineWidth=3;x.strokeRect(X,Y,166,106);}
 }
@@ -681,8 +900,9 @@ function track(cx){
 function fences(){
   for(let d=150-mod(W(),3);d>3;d-=3){
     const m=pos+d,station_=fencedAt(m);if(!station_&amp;&amp;(urban(m)<.5||onBridge(m)))continue;
-    for(const X of [-7.6,7.6]){
-      const base_=X>0&amp;&amp;stations().some(s=>m>s.m-170&amp;&amp;m<s.m+8)?1:0;seg('#cfd6de',Math.max(.7,26/d),pt(X,base_,d),pt(X,base_+1.7,d));
+    const inSt=stations().some(s=>m>s.m-170&amp;&amp;m<s.m+8);
+    for(const X0 of [-7.6,7.6]){
+      const X=inSt&amp;&amp;X0<0?-12.2:X0,base_=inSt?1:0;seg('#cfd6de',Math.max(.7,26/d),pt(X,base_,d),pt(X,base_+1.7,d));
       for(const h of [.6,1.1,1.6])seg('#aeb6c0',Math.max(.5,14/d),pt(X,base_+h,d),pt(X,base_+h,d+3));
       seg('#aeb6c0',Math.max(.4,6/d),pt(X,base_+.4,d+1.5),pt(X,base_+1.7,d+1.5));
     }
@@ -704,6 +924,7 @@ function bridgesCab(){
     for(let X=-25;X<=25;X+=2.5)seg('#4c515a',Math.max(.6,25/d),pt(X,8.4,d),pt(X,9.5,d));
     seg('#4c515a',Math.max(.8,30/d),pt(-26,9.5,d),pt(26,9.5,d));
   }]);}
+  for(const c of crossings()){const d=c.m-pos;if(d>4&amp;&amp;d<330)list.push([d,()=>footbridgeCab(d,c.type)]);}
   list.sort((a,b)=>b[0]-a[0]).forEach(e=>e[1]());
 }
 function bridgesSide(){
@@ -720,6 +941,104 @@ function bridgesSide(){
     rr(X-70,34,140,28,3,'#a9acb2');x.fillStyle='#6f7278';x.fillRect(X-70,54,140,8);
     for(let i=-66;i<=66;i+=12)line('#4c515a',2,X+i,34,X+i,18);line('#4c515a',3,X-70,18,X+70,18);
   }}
+}
+function farSide(){
+  const sx=m=>NOSE+(m-pos)*K+pan;
+  for(const st of stations()){
+    const from=Math.max(-10,sx(st.m-170)),to=Math.min(650,sx(st.m+8));
+    if(to<=from)continue;
+    x.fillStyle='#a9adb4';x.fillRect(from,246,to-from,16);x.fillStyle='#e9d34a';x.fillRect(from,259,to-from,3);x.fillStyle='#6c7078';x.fillRect(from,254,to-from,5);
+    for(let m=st.m-150;m<st.m;m+=36){const X=sx(m);if(X<-60||X>700)continue;line('#4c515a',2,X,246,X,200);rr(X-6,196,12,5,2,'#ffe9a6');
+      rr(X+30,236,30,5,1,'#7a4a2a');line('#3a3f47',2,X+34,241,X+34,247);line('#3a3f47',2,X+56,241,X+56,247);
+      if(Math.round((st.m-m)/36)%3===1){rr(X+74,212,66,34,3,'#9fc0dc99');rr(X+70,207,74,7,3,'#c8332a');for(const q of [74,107,138])line('#6a717c',2,X+q,214,X+q,246);}
+      rr(X+16,236,7,10,2,'#2f6f55');}
+  }
+}
+// уличные мелочи вдоль пути: фонари, машины, кусты, светофоры, релейные шкафы
+function detailsSide(){
+  for(let w=Math.floor((W()-90)/12)*12;w<W()+60;w+=12){
+    const m=w-base,X=NOSE+(m-pos)*K+pan,n=Math.round(w/12);
+    if(X<-60||X>700||nearWater(m)||stations().some(s=>m>s.m-180&amp;&amp;m<s.m+30))continue;
+    if(urban(m)>.5){
+      if(n%3===0){line('#5a616c',3,X,262,X,186);line('#5a616c',3,X,186,X+14,186);rr(X+8,185,14,6,3,'#ffe9a6');}
+      else if(rnd(n)>.45){const c=['#c8332a','#2f5d8a','#e8ecef','#3a3f47'][n&amp;3];rr(X,246,42,11,4,c);rr(X+8,238,24,10,4,c);rr(X+11,240,18,6,2,'#9fc0dc');circ(X+9,258,4,'#111317');circ(X+33,258,4,'#111317');}
+    }else{
+      if(rnd(n*7)>.4){x.fillStyle=rnd(n)>.5?'#3f5a2c':'#587233';x.beginPath();x.ellipse(X,258,10+rnd(n)*12,6+rnd(n+1)*7,0,0,6.283);x.fill();}
+    }
+    if(n%17===0){line('#2b2f36',4,X+6,262,X+6,190);rr(X,180,12,30,4,'#14161a');circ(X+6,187,3.5,'#3a1210');circ(X+6,196,3.5,'#3a2410');circ(X+6,204,3.5,'#3fd46a');}
+    if(n%7===3){rr(X+20,246,16,16,2,'#b9bec6');line('#6a717c',1,X+28,248,X+28,260);}
+  }
+}
+function detailsCab(){
+  for(let w=Math.floor((W()+220)/12)*12;w>W()+6;w-=12){
+    const d=w-W(),m=w-base,n=Math.round(w/12);
+    if(nearWater(m))continue;
+    const u=urban(m),y0=-1.9*u,atStation=stations().some(s=>m>s.m-180&amp;&amp;m<s.m+30),px=v=>Math.max(.6,v/d);
+    if(!atStation){
+      if(u>.5){
+        if(n%3===0)for(const X of [-11.5,11.5]){seg('#5a616c',px(60),pt(X,y0,d),pt(X,y0+7,d));seg('#5a616c',px(45),pt(X,y0+7,d),pt(X-Math.sign(X),y0+7,d));const p=pt(X-Math.sign(X),y0+6.9,d);rr(p[0]-px(160),p[1],px(320),px(90),2,'#ffe9a6');}
+        else if(rnd(n)>.45&amp;&amp;d<150){const X=(n&amp;1?1:-1)*13,p=pt(X,y0,d),k=F/d,c=['#c8332a','#2f5d8a','#e8ecef','#3a3f47'][n&amp;3];rr(p[0]-k,p[1]-k*.9,k*2,k*.6,k*.2,c);rr(p[0]-k*.65,p[1]-k*1.4,k*1.3,k*.6,k*.2,c);rr(p[0]-k*.5,p[1]-k*1.28,k,k*.36,k*.08,'#9fc0dc');circ(p[0]-k*.6,p[1]-k*.25,k*.24,'#111317');circ(p[0]+k*.6,p[1]-k*.25,k*.24,'#111317');}
+      }else if(d<170)for(const side of [-1,1])if(rnd(n*5+side)>.35){const p=pt(side*(10+rnd(n+side)*4),0,d),r=F/d*(.5+rnd(n*3)*.7);x.fillStyle=rnd(n+side*2)>.5?'#3f5a2c':'#587233';x.beginPath();x.ellipse(p[0],p[1]-r*.45,r,r*.65,0,0,6.283);x.fill();}
+      if(n%17===0){seg('#2b2f36',px(70),pt(3,0,d),pt(3,3.6,d));const p=pt(3,4.6,d),k=F/d;rr(p[0]-k*.22,p[1],k*.44,k*1.1,k*.14,'#14161a');circ(p[0],p[1]+k*.22,k*.13,'#3a1210');circ(p[0],p[1]+k*.55,k*.13,'#3a2410');circ(p[0],p[1]+k*.88,k*.13,'#3fd46a');}
+    }
+    if(n%8===0){seg('#e8ecef',px(60),pt(-2.5,0,d),pt(-2.5,.7,d));seg('#111317',px(60),pt(-2.5,.4,d),pt(-2.5,.55,d));}
+    if(n%7===3&amp;&amp;!atStation){const a=pt(-10.2,1.2,d),k=F/d;rr(a[0]-k*.5,a[1],k,k*1.2,k*.08,'#b9bec6');seg('#6a717c',px(12),pt(-10.2,1.1,d),pt(-10.2,.1,d));}
+  }
+}
+// переходы на станциях
+function peopleCab(){
+  const list=[];
+  for(const st of stations())for(let i=0;i<22;i++){
+    const d=st.m-164+i*7.7+rnd(i+st.i)*3-pos;if(d<9||d>220||rnd(i*5+st.i)<.15)continue;
+    const X=i%2?3.2+rnd(i)*2.8:-8-rnd(i)*2.6;list.push([d,X,1,i*3+st.i,false]);
+  }
+  for(let w=Math.floor((W()+150)/9)*9;w>W()+8;w-=9){
+    const n=Math.round(w/9),m=w-base,d=w-W();
+    if(rnd(n*11)<.55||nearWater(m)||kindAt(m,rnd(n))==='forest'||stations().some(s=>m>s.m-180&amp;&amp;m<s.m+30))continue;
+    list.push([d,(n&amp;1?1:-1)*(10+rnd(n)*3),-1.9*urban(m),n,true]);
+  }
+  list.sort((a,b)=>b[0]-a[0]);
+  if(helper.out){const p=pt(3.4,1,14);uniform(p[0],p[1],F*1.75/14);}
+  list.forEach(([d,X,y,n,walk])=>{const p=pt(X,y,d);passerby(p[0],p[1],F*1.75/d,n,walk);});
+}
+function footbridgeCab(d,type){
+  const px=v=>Math.max(.6,v/d),q=(c,x1,y1,x2,y2,dd=d)=>quad(c,pt(x1,y1,dd),pt(x1,y2,dd),pt(x2,y2,dd),pt(x2,y1,dd));
+  if(type==='ground'){
+    quad('#8a6a45',pt(-12,.2,d),pt(-12,.2,d+4),pt(7,.2,d+4),pt(7,.2,d));
+    for(let X=-11;X<7;X+=1.2)seg('#5c4429',px(16),pt(X,.22,d),pt(X,.22,d+4));
+    for(const dd of [d,d+4])seg('#e9d34a',px(40),pt(-12,.24,dd),pt(7,.24,dd));
+    for(const X of [-11,5]){seg('#d9dde3',px(45),pt(X,0,d),pt(X,2.6,d));const p=pt(X,3.2,d),k=F/d;poly('#e9d34a',p[0],p[1]-k*.55,p[0]+k*.55,p[1]+k*.4,p[0]-k*.55,p[1]+k*.4);circ(p[0],p[1]+k*.08,k*.14,'#111317');}
+    return;
+  }
+  const L=-11.5,R=6.5;
+  for(const X of [L,R]){q('#7d848e',X-.35,1,X+.35,7);
+    // лестница на платформу
+    for(let i=0;i<12;i++){const y=1+i*.5;seg('#b9bec6',px(30),pt(X-1,y,d+9-i*.75),pt(X+1,y,d+9-i*.75));}
+    for(const o of [-1,1]){seg('#6a717c',px(26),pt(X+o,1,d+9),pt(X+o,6.9,d));seg('#aeb4bf',px(16),pt(X+o,2,d+9),pt(X+o,7.9,d));}
+  }
+  if(type==='closed'){
+    q('#dfe4ea',L-1.2,6.8,R+1.2,9.6);
+    for(let X=L-.8;X<R+.6;X+=1.5)q('#5f89ab',X,7.5,X+1.2,9);
+    q('#2f5d8a',L-1.2,6.8,R+1.2,7.25);q('#8e2f28',L-1.6,9.6,R+1.6,10.15);
+    for(const X of [L,R]){q('#c3c9d0',X-1.3,1,X+1.3,6.8,d+.4);for(let y=2;y<6;y+=1.6)q('#5f89ab',X-.8,y,X+.8,y+1,d+.4);}
+  }else{
+    q('#8d9096',L-1,6.8,R+1,7.2);
+    for(let X=L-1;X<=R+1;X+=1)seg('#2f6f55',px(18),pt(X,7.2,d),pt(X,8.4,d));
+    seg('#2f6f55',px(34),pt(L-1,8.4,d),pt(R+1,8.4,d));
+  }
+}
+function crossSide(){
+  for(const c of crossings()){
+    const X=NOSE+(c.m-pos)*K+pan;if(X<-170||X>810)continue;
+    if(c.type==='ground'){
+      rr(X-26,262,52,10,1,'#8a6a45');rr(X-26,300,52,40,1,'#8a6a45');for(let a=-20;a<26;a+=10)line('#5c4429',1.5,X+a,300,X+a,340);
+      line('#d9dde3',3,X+36,300,X+36,218);poly('#e9d34a',X+36,204,X+50,228,X+22,228);circ(X+36,220,3,'#111317');continue;
+    }
+    for(const a of [-30,22]){x.fillStyle='#7d848e';x.fillRect(X+a,86,8,176);}
+    for(let i=0;i<14;i++)line('#b9bec6',3,X+30+i*8,96+i*11.4,X+44+i*8,96+i*11.4);line('#6a717c',4,X+34,92,X+140,246);line('#aeb4bf',2,X+34,72,X+140,226);
+    if(c.type==='closed'){rr(X-52,36,104,58,4,'#dfe4ea');for(let a=-46;a<44;a+=18)rr(X+a,48,14,28,2,'#5f89ab');x.fillStyle='#2f5d8a';x.fillRect(X-52,84,104,10);rr(X-58,28,116,12,3,'#8e2f28');}
+    else{x.fillStyle='#8d9096';x.fillRect(X-52,86,104,9);for(let a=-52;a<=52;a+=8)line('#2f6f55',2,X+a,86,X+a,64);line('#2f6f55',4,X-52,64,X+52,64);}
+  }
 }
 function bankSide(){
   const w=water();
@@ -741,7 +1060,7 @@ function frontFence(){
 }
 function fencesSide(){
   for(let X=-mod(W()*K-pan,14);X<660;X+=14){
-    const m=mAt(X);if(!fencedAt(m)&amp;&amp;(urban(m)<.5||onBridge(m)))continue;
+    const m=mAt(X);if((!fencedAt(m)&amp;&amp;(urban(m)<.5||onBridge(m)))||stations().some(s=>m>s.m-170&amp;&amp;m<s.m+8))continue;
     line('#cfd6de',3,X,272,X,232);for(const Y of [238,250,262])line('#aeb6c0',2,X,Y,X+14,Y);line('#aeb6c0',1,X+7,236,X+7,272);
   }
 }
@@ -777,7 +1096,7 @@ function cab(){
     const n=Math.floor(W()/12)+i,d=n*12-W()+6,m=n*12-base;if(d<7)continue;
     for(const side of [-1,1]){
       if(side>0&amp;&amp;stations().some(s=>m>s.m-180&amp;&amp;m<s.m+30))continue;
-      if(nearWater(m))continue; // под мостом только вода
+        if(nearWater(m))continue; // под мостом только вода
       const key=n*2+(side>0?1:0),kind=kindAt(m,rnd(key*3.7)),X=side*(15+rnd(n+side*5)*10),p=pt(X,-1.9*urban(m),d);
       item(kind,rnd(key),p[0],p[1],F/d);
     }
@@ -787,6 +1106,11 @@ function cab(){
   for(const st of stations()){
     const end=st.m-pos+8,near=Math.max(2,end-170),far=Math.min(300,end);
     if(far<=near)continue;
+    quad('#9a9ea6',pt(-12,1,near),pt(-12,1,far),pt(-7.2,1,far),pt(-7.2,1,near));
+    quad('#6c7078',pt(-7.2,0,near),pt(-7.2,0,far),pt(-7.2,1,far),pt(-7.2,1,near));
+    quad('#e9d34a',pt(-7.45,1,near),pt(-7.45,1,far),pt(-7.2,1,far),pt(-7.2,1,near));
+    for(let d=end-20;d>near;d-=18)if(d<200){seg('#4c515a',Math.max(1,60/d),pt(-11,1,d),pt(-11,5,d));const p=pt(-10.4,5,d);if(d<120)board(p[0],p[1],Math.max(4,170/d),st.name);
+      seg('#7a4a2a',Math.max(1,140/d),pt(-11.2,1.5,d+4),pt(-11.2,1.5,d+7));const t=pt(-10.8,2,d+9),k=F/(d+9);rr(t[0]-k*.25,t[1],k*.5,k,k*.1,'#2f6f55');}
     quad('#9a9ea6',pt(2,1,near),pt(2,1,far),pt(7,1,far),pt(7,1,near));
     quad('#6c7078',pt(2,0,near),pt(2,0,far),pt(2,1,far),pt(2,1,near));
     quad('#e9d34a',pt(2,1,near),pt(2,1,far),pt(2.25,1,far),pt(2.25,1,near));
@@ -798,7 +1122,7 @@ function cab(){
     if(!onBridge(pos+d)){seg('#8b857c',Math.max(1,110/d),pt(-8.4,0,d),pt(-8.4,7,d));seg('#55504a',Math.max(.6,30/d),pt(-8.4,6.3,d),pt(.2,5.8,d));}
   }
   seg('#33363b',1.2,pt(0,5.8,4),pt(0,5.8,400));seg('#33363b',1,pt(-5.2,5.8,4),pt(-5.2,5.8,400));
-  fences();bridgesCab();
+  fences();detailsCab();peopleCab();bridgesCab();
   for(const st of stations()){
     const ahead=st.m-pos+8;if(ahead<=3||ahead>=400)continue;
     const p=pt(3,3,ahead),k=Math.min(60,F/ahead);
@@ -823,7 +1147,7 @@ function cab(){
   // солнцезащитная штора и потолочный блок
   rr(70,13,500,7,3,'#0b0d11');
   rr(236,0,168,27,7,'#2b303a');rr(244,4,66,17,3,'#03130a');label(String(Math.floor(time/60)).padStart(2,'0')+':'+String(Math.floor(time%60)).padStart(2,'0'),277,17,12,'#6dff9a');
-  rr(318,4,46,17,3,'#1a0d03');label('≤180',341,17,12,'#ffb347');
+  rr(318,4,46,17,3,'#1a0d03');label('≤160',341,17,12,'#ffb347');
   dot(376,12,4,'#3fd46a');dot(389,12,4,intruder&amp;&amp;!reported?'#ff4433':'#3a1210');
   {const a=wipers?-1.1+Math.sin(performance.now()/260)*.75:-.9;
     for(const [px,len] of [[236,98],[470,86]]){const ex=px+Math.cos(a)*len,ey=262+Math.sin(a)*len;line('#0c0d10',3,px,262,ex,ey);line('#0c0d10',7,ex-Math.sin(a)*3-Math.cos(a)*34,ey+Math.cos(a)*3-Math.sin(a)*34,ex,ey);}}
@@ -834,6 +1158,7 @@ function cab(){
   // круглый спидометр
   dot(320,310,53,'#00000066');dot(320,308,51,grad(257,359,'#f2f4f7','#535a66'));dot(320,308,46,grad(262,354,'#1a202b','#030406'));
   for(let v=0;v<=200;v+=20){const t=2.356+v/200*4.712,c=Math.cos(t),n=Math.sin(t);line('#dde2ea',v%40?1:2,320+c*37,308+n*37,320+c*43,308+n*43);if(!(v%40))label(v,320+c*29,311+n*29,8,'#c3c9d3');}
+  if(lever.gas){const c_=2.356+lever.gas*160/200*4.712;line('#ffc933',4,320+Math.cos(c_)*38,308+Math.sin(c_)*38,320+Math.cos(c_)*47,308+Math.sin(c_)*47);}
   const t=2.356+Math.min(200,speed*3.6)/200*4.712;line('#ff4433',2.5,320,308,320+Math.cos(t)*38,308+Math.sin(t)*38);dot(320,308,5,'#dde2ea');
   label(Math.round(speed*3.6),320,336,16,'#fff');label('км/ч',320,347,8,'#9aa0ae');
   // левый дисплей: маршрут
@@ -848,8 +1173,8 @@ function cab(){
   label('ДВЕРИ ЗАКРЫТЫ',392,342,9,'#9fe0b0','left');
   // нижняя часть пульта: решётка динамика и ряд тумблеров
   line('#8a919e',2,112,362,528,362);
-  ['ДВЕРИ Л','ДВЕРИ П','СВЕТ','ФАРЫ','СВИСТОК','СТЕКЛО','ПЕСОК','КЛИМАТ'].forEach((t,k)=>{
-    const X=118+k*51,on=(k===2&amp;&amp;lamp)||(k===5&amp;&amp;wipers);rr(X,367,46,24,4,grad(367,391,on?'#cfd4dc':'#4a505c',on?'#7d838f':'#1b1e25'));dot(X+23,375,3.5,['#3fd46a','#3fd46a','#ffc933','#dde2ea','#ffc933','#4a8dff','#c3c9d3','#4a8dff'][k]);label(t,X+23,388,7,on?'#111317':'#c3c9d3');
+  ['ДВЕРИ Л','ДВЕРИ П','СВЕТ','ФАРЫ','СВИСТОК','СТЕКЛО','ЗВУК','КЛИМАТ'].forEach((t,k)=>{
+    const X=118+k*51,on=(k===2&amp;&amp;lamp)||(k===5&amp;&amp;wipers)||(k===6&amp;&amp;soundOn);rr(X,367,46,24,4,grad(367,391,on?'#cfd4dc':'#4a505c',on?'#7d838f':'#1b1e25'));dot(X+23,375,3.5,['#3fd46a','#3fd46a','#ffc933','#dde2ea','#ffc933','#4a8dff','#c3c9d3','#4a8dff'][k]);label(t,X+23,388,7,on?'#111317':'#c3c9d3');
   });
   rr(118,402,54,86,8,'#0b0d11');for(let r=0;r<9;r++)for(let c=0;c<5;c++)dot(127+c*9,411+r*8.5,2,'#4a505a');
   rr(468,402,58,86,8,'#2b303a');dot(497,444,25,'#e9d34a');dot(497,442,19,grad(423,461,'#ff6a55','#8e1d12'));dot(492,435,5,'#ffffff55');label('ЭКСТР.',497,413,8,'#fff');label('ТОРМОЗ',497,481,8,'#fff');
@@ -886,10 +1211,7 @@ function incidentCam(){
   const wall=x.createLinearGradient(0,Y,0,Y+140);wall.addColorStop(0,'#d9dee4');wall.addColorStop(1,'#7d848e');x.fillStyle=wall;x.fillRect(X,Y,246,140);
   poly('#4a505a',X,Y+112,X+246,Y+112,X+246,Y+140,X,Y+140);line('#ffffffcc',4,X+20,Y+14,X+226,Y+14);
   if(st.id==='bag'){
-    rr(X+88,Y+26,70,50,6,'#8fb4d6');line('#3d6145',9,X+90,Y+70,X+156,Y+70);
-    for(const sx_ of [8,184]){rr(X+sx_,Y+44,24,68,8,'#2f5d8a');rr(X+sx_+30,Y+52,22,60,8,'#34689a');rr(X+sx_,Y+92,54,14,5,'#244a6e');}
-    rr(X+104,Y+92,40,30,7,'#2b2118');x.strokeStyle='#2b2118';x.lineWidth=4;x.beginPath();x.arc(X+124,Y+93,11,3.14,6.283);x.stroke();line('#7a6248',2,X+108,Y+104,X+140,Y+104);
-    x.strokeStyle=blink?'#ff3b2f':'#ffb02f';x.lineWidth=2;x.strokeRect(X+96,Y+76,56,52);
+    salon(X,Y,246,140,true);
   }else{
     const open=1-st.k,w=70*open;
     rr(X+76,Y+22,96,104,3,'#3a3f47');
@@ -921,7 +1243,7 @@ function arrest(){
   if(!(done&amp;&amp;reported&amp;&amp;caught))return;
   rr(386,8,246,132,10,'#0b0d12e6');x.fillStyle='#fff';x.font='bold 12px sans-serif';x.textAlign='center';x.fillText('ПЛАТФОРМА: ЗАДЕРЖАНЫ ТБ',509,25);
   x.fillStyle='#9a9ea6';x.fillRect(394,126,230,8);
-  person(416,126,{tb:true});person(470,126,caught[0]);person(530,126,caught[1]);person(600,126,{tb:true});
+  person(414,126,{tb:true});caught.forEach((o,i)=>person(458+i*46,126,o));person(604,126,{tb:true});
 }
 const outfit=()=>({camo:Math.random()<.5,shorts:Math.random()<.4,panama:Math.random()<.5});
 // вид сбоку листается пальцем до хвоста
@@ -938,11 +1260,31 @@ $('c').addEventListener('pointerup',e=>{
   for(let i=0;i<CARS;i++){const left=NOSE-CAR+pan-i*GAP;if(X>=left&amp;&amp;X<left+GAP){mark_car(i+1);return;}}
 });
 function mark_car(n){
-  if(!intruder||reported||done||!spots.includes(n)||found.includes(n))return;
-  found.push(n);
-  if(found.length<spots.length){$('msg').textContent='Вагон '+n+' отмечен. Ищи второй сигнал.';return;}
+  if(!intruder||reported||done||!marks().includes(n)||found.includes(n)||(n===fake&amp;&amp;fakeSeen))return;
+  if(!seenCams.includes(n)){$('msg').textContent='Сначала посмотри камеру вагона '+n+'.';return;}
+  let note;
+  if(n===fake){fakeSeen=true;note='Вагон '+n+': ложное срабатывание, там пусто. ';}
+  else{found.push(n);note='Вагон '+n+': посторонний подтверждён. ';}
+  if(checked()<marks().length){$('msg').textContent=note+'Проверь остальные метки.';return;}
   $('report').disabled=false;$('report').classList.add('alarm');
-  $('msg').textContent='Оба вагона отмечены: '+[...found].sort().join(' и ')+'. Жми СООБЩИТЬ ТБ.';
+  $('cams').hidden=true;$('msg').textContent=note+'Все метки проверены. Вызывай ТБ по рации.';
+}
+// правила, пока на составе посторонние: без рывков и не быстрее 60 после доклада
+function rules(dt){
+  if(helper.out){helper.t+=dt;if(helper.t>5)helper_back();}
+  if(volt==='off'){voltT+=dt;if(voltT>6){volt='cleared';score+=40;say('Нарушители сняты. Напряжение восстановлено.');$('msg').textContent='Наряд всех снял, напряжение восстановлено: +40. Можно плавно ехать.';}}
+  if(camShow&amp;&amp;performance.now()>camShow.until){camShow=null;camMode='salon';}
+  const busy=helper.out||speed>.3||!(done||pos<40);
+  if($('helper').disabled!==busy)$('helper').disabled=busy;
+  const label=helper.out?'ПОМОЩНИК ОСМАТРИВАЕТ СОСТАВ…':'ПОМОЩНИКА НА ПЕРРОН';
+  if($('helper').textContent!==label)$('helper').textContent=label;
+  if(intruder&amp;&amp;!done&amp;&amp;!ev){
+    if(!harsh&amp;&amp;lever.brake>.7&amp;&amp;speed>12){harsh=true;stats.harsh++;score=Math.max(0,score-20);$('msg').textContent='Резкий тормоз: -20. Пока снаружи люди, рывок может их сбросить. Тормози мягче.';}
+    if(reported){since_+=dt;if(!fast&amp;&amp;since_>14&amp;&amp;speed>60/3.6){fast=true;stats.fast++;score=Math.max(0,score-20);$('msg').textContent='Больше 60 км/ч после доклада: -20. Сбавляй.';}}
+  }
+  const t=!intruder||done?'':[(seenCams.length<5?'▶':'✓')+' камеры вагонов '+seenCams.length+'/5',(checked()<marks().length?'▶':'✓')+' проверить метки '+checked()+'/'+marks().length,(reported?'✓':'▶')+' доложить в ТБ',
+    (reported&amp;&amp;speed<=60/3.6?'✓':'▶')+' не быстрее 60 после доклада',(harsh?'✗':'✓')+' без резких торможений',...(crit&amp;&amp;reported?[(volt==='cleared'?'✓':'▶')+' остановка и снятие напряжения']:[])].join('\n');
+  if($('task').textContent!==t){$('task').textContent=t;$('task').hidden=!t;}
 }
 for(const t of ['pointerup','pointercancel','lostpointercapture'])$('c').addEventListener(t,()=>drag=null);
 let view='cab',look=0,goal=0,lookDrag=null;
@@ -971,10 +1313,16 @@ function sideCab(dir){
   }
   const run=(step)=>{const list=[];for(let m=Math.floor((W()-30)/step)*step;m<W()+32;m+=step)list.push([m-base,sx(m-base)]);return list;};
   if(dir<0){
-    // левое окно: соседний путь, ограждение и опоры
+    // левое окно: соседний путь, платформа за ним, ограждение и опоры
+    for(const st of stations()){
+      const a=sx(st.m-170),b=sx(st.m+8),from=Math.max(L,Math.min(a,b)),to=Math.min(R,Math.max(a,b));
+      if(to<=from)continue;
+      x.fillStyle='#a9adb4';x.fillRect(from,214,to-from,26);x.fillStyle='#e9d34a';x.fillRect(from,236,to-from,4);
+      for(let m=st.m-160;m<st.m;m+=22){const X=sx(m);if(X<L-70||X>R+70)continue;line('#4c515a',3,X,220,X,140);rr(X-9,136,18,7,3,'#ffe9a6');board(X,168,11,st.name);}
+    }
     for(const [m,X] of run(1.4)){if(!onBridge(m)){x.fillStyle=Math.abs(Math.round((m+base)/1.4))%3?'#a09a91':'#6c6760';x.fillRect(X,238+(Math.round((m+base)*7)%5),3,2);}rr(X,244,8,9,1,'#3b2c22');}
     line('#dfe4ea',3,L,243,R,243);line('#dfe4ea',4,L,254,R,254);
-    for(const [m,X] of run(2))if(!onBridge(m)&amp;&amp;(urban(m)>.5||fencedAt(m))){line('#e1e6ed',3,X,232,X,198);for(const Y of [204,214,224])line('#c3cad4',2,X,Y,X+22,Y);}
+    for(const [m,X] of run(2))if(!onBridge(m)&amp;&amp;(urban(m)>.5||fencedAt(m))&amp;&amp;!stations().some(s=>m>s.m-170&amp;&amp;m<s.m+8)){line('#e1e6ed',3,X,232,X,198);for(const Y of [204,214,224])line('#c3cad4',2,X,Y,X+22,Y);}
     for(const [m,X] of run(50))if(!onBridge(m)){line('#8b857c',9,X,B,X,T);line('#55504a',3,X,76,X+40,60);}
   }else{
     // правое окно: платформа с названием, люди из наряда после поимки
@@ -984,8 +1332,13 @@ function sideCab(dir){
       x.fillStyle='#9a9ea6';x.fillRect(from,222,to-from,B-222);x.fillStyle='#e9d34a';x.fillRect(from,B-12,to-from,6);
       for(let m=st.m-170;m<st.m;m+=14){const X=sx(m);if(X<L-70||X>R+70)continue;line('#4c515a',4,X,230,X,120);rr(X-10,114,20,9,4,'#ffe9a6');board(X+30,150,13,st.name);rr(X+46,214,40,8,2,'#7a4a2a');line('#3a3f47',3,X+50,222,X+50,232);line('#3a3f47',3,X+82,222,X+82,232);}
     }
-    if(done&amp;&amp;reported&amp;&amp;caught){person(250,246,{tb:true});person(292,246,caught[0]);person(334,246,caught[1]);person(376,246,{tb:true});}
+    if(helper.out&amp;&amp;stations().length){const walk=Math.sin(performance.now()/700)*26;uniform(330+walk,252,92);}
+    if(done&amp;&amp;reported&amp;&amp;caught){person(240,246,{tb:true});caught.forEach((o,i)=>person(282+i*42,246,o));person(282+caught.length*42,246,{tb:true});}
     for(const [m,X] of run(2))if(!onBridge(m)&amp;&amp;urban(m)>.5&amp;&amp;!stations().some(s=>m>s.m-170&amp;&amp;m<s.m+8)){line('#e1e6ed',3,X,258,X,224);line('#c3cad4',2,X,232,X+22,232);line('#c3cad4',2,X,245,X+22,245);}
+  }
+  for(const st of stations())for(let i=0;i<22;i++){
+    const m=st.m-164+i*7.7+rnd(i+st.i)*3,X=sx(m);if(X<L-30||X>R+30||rnd(i*5+st.i)<.2)continue;
+    passerby(X,dir<0?232:250,dir<0?58:82,i*3+st.i+(dir<0?5:0),false);
   }
   for(const [m,X] of run(6.5))if(onBridge(m)){line('#5d7186',10,X,B,X,T);line('#718aa3',6,X,B,X+72,T);line('#5d7186',10,X,70,X+72,70);}
   poly('#ffffff14',L+60,T,L+150,T,L+40,B,L,B);
@@ -997,25 +1350,72 @@ function sideCab(dir){
   x.strokeStyle='#aeb4bf';x.lineWidth=2;x.beginPath();x.roundRect(L-7,T-7,R-L+14,B-T+14,31);x.stroke();
   for(let X=30;X<640;X+=58){circ(X,20,3,'#aeb4bf');circ(X,290,3,'#aeb4bf');}
   rr(200,10,240,9,4,'#dfe6ee');line('#d9b13a',6,150,276,490,276);
+  // обшивка: потолочная кромка, штора, подоконник, швы и пол
+  rr(L-4,30,R-L+8,16,5,'#1d2129');for(let X=L+10;X<R-10;X+=14)line('#3a404c',1,X,32,X,44);
+  rr(L-14,B+4,R-L+28,12,5,'#8a919e');rr(L-14,B+4,R-L+28,3,2,'#dfe4ea');
+  for(const X of [20,620]){line('#0b0d11',2,X,40,X,470);line('#6a717c',1,X+3,40,X+3,470);}
+  x.fillStyle='#23262c';x.fillRect(0,476,640,24);for(let X=6;X<640;X+=16)line('#3a3f47',2,X,480,X+10,496);
+  rr(24,60,22,150,8,'#14161a');for(let Y=72;Y<200;Y+=14)line('#4a505a',2,28,Y,42,Y);
   if(dir<0){
     rr(150,296,150,200,10,'#363d49');rr(164,310,122,80,8,'#141820');rr(268,408,12,46,5,'#c3c9d3');text('СЛУЖЕБНАЯ ДВЕРЬ',225,356,11,'#aeb4bf');
     rr(340,310,42,120,14,'#c8271d');rr(352,296,18,18,4,'#2b2f36');line('#14161a',5,370,304,394,350);rr(346,350,30,36,3,'#f1f4f8');text('ОП',361,374,13,'#c8271d');
     rr(420,306,130,150,8,'#2b303a');for(let r=0;r<4;r++)for(let c=0;c<4;c++){rr(434+c*28,320+r*32,18,22,3,'#11141a');rr(438+c*28,(r+c)%3?323+r*32:331+r*32,10,9,2,'#c3c9d3');}
   }else{
     rr(380,300,110,150,24,'#1d2129');rr(394,314,82,62,16,'#2f5d8a');rr(366,428,140,36,12,'#244a6e');line('#8a919e',10,435,462,435,500);
+    if(!helper.out)helperSeated();
+    else text('помощник на перроне',436,292,12,'#9fe0b0');
     rr(140,306,140,100,8,'#2b303a');circ(180,356,26,'#e9d34a');circ(180,356,18,'#c8271d');text('СТОП',180,360,10,'#fff');text('аварийный',242,350,10,'#c3c9d3');text('кран',242,364,10,'#c3c9d3');
     rr(160,420,100,56,8,'#c8332a');rr(196,432,28,30,3,'#fff');line('#c8332a',6,210,438,210,456);line('#c8332a',6,201,447,219,447);
     rr(530,320,60,110,10,'#c9e83a');rr(538,350,44,8,2,'#dfe6ee');rr(538,386,44,8,2,'#dfe6ee');
   }
+}
+function dash(){
+  const dx=view==='cab'&amp;&amp;look?'translateX('+(-look*$('cabin').clientWidth/640)+'px)':'';
+  for(const id of ['brake','gas','report'])if($(id).style.transform!==dx)$(id).style.transform=dx;
+}
+$('helper').onclick=()=>{
+  if(helper.out||speed>.3||!(done||pos<40))return;
+  helper.out=true;helper.t=0;setLever('gas',0);goal=640;view='cab';$('cabin').classList.remove('side');$('view').textContent='ВИД СБОКУ';
+  $('msg').textContent='Помощник вышел на перрон смотреть за составом. Пока не вернётся, не трогаемся.';
+};
+function helper_back(){
+  helper.out=false;helper.checked=true;goal=0;
+  $('msg').textContent='Помощник вернулся: состав осмотрен. Можно отправляться.';
+  if(!done)guard();
+}
+// осмотренный состав чаще всего уезжает без посторонних
+function guard(){
+  if(!helper.checked)return;
+  if(when!==null&amp;&amp;!intruder){helper.checked=false;if(Math.random()<.7){when=null;score+=20;stats.blocked++;$('msg').textContent='Помощник заметил желающих прицепиться и не пустил их к составу: +20.';}}
+}
+// помощник машиниста: фуражка, форма, сигнальный жилет
+function uniform(X,Y,h){
+  const u=h/70;
+  line('#1b2438',7*u,X-4*u,Y-28*u,X-5*u,Y);line('#1b2438',7*u,X+4*u,Y-28*u,X+5*u,Y);
+  rr(X-10*u,Y-54*u,20*u,29*u,5*u,'#223a66');rr(X-9*u,Y-48*u,18*u,15*u,2*u,'#c9e83a');line('#dfe6ee',1.5*u,X-9*u,Y-40*u,X+9*u,Y-40*u);
+  line('#223a66',5*u,X-9*u,Y-50*u,X-15*u,Y-30*u);line('#223a66',5*u,X+9*u,Y-50*u,X+17*u,Y-44*u);rr(X+15*u,Y-52*u,5*u,10*u,2*u,'#111317');
+  circ(X,Y-61*u,7.5*u,'#caa184');rr(X-8*u,Y-72*u,16*u,7*u,3*u,'#1b2438');rr(X-10*u,Y-66*u,20*u,3*u,1,'#0b0d11');circ(X,Y-69*u,1.8*u,'#e9d34a');
+}
+// сидит в кресле справа, лицом по ходу (в правом окне это влево)
+function helperSeated(){
+  const b=Math.sin(performance.now()/900)*1.5;
+  rr(366,404,86,34,14,'#1b2438');rr(350,420,30,66,10,'#1b2438');rr(336,476,48,14,6,'#0b0d11');
+  rr(398,322+b,70,100,22,'#223a66');rr(404,340+b,52,46,8,'#c9e83a');line('#dfe6ee',4,404,368+b,456,368+b);
+  line('#223a66',22,414,350+b,372,398);line('#223a66',18,372,398,332,386);circ(328,385,9,'#caa184');rr(318,374,8,20,3,'#111317');
+  circ(424,290+b,27,'#caa184');rr(420,262+b,32,34,14,'#4a3426');rr(394,256+b,58,20,9,'#1b2438');rr(384,272+b,34,7,3,'#0b0d11');circ(420,265+b,4,'#e9d34a');
+  circ(410,288+b,2.6,'#222');line('#7a4a3a',2,402,303+b,413,304+b);circ(430,294+b,6,'#b88f74');
+  text('помощник',436,240,12,'#c3c9d3');
 }
 function interior(){
   look+=lookDrag?0:(goal-look)*.22;if(Math.abs(goal-look)<1&amp;&amp;!lookDrag)look=goal;
   const panel=(at,fn)=>{if(Math.abs(at-look)>=640)return;x.save();x.translate(at-look,0);x.beginPath();x.rect(0,0,640,500);x.clip();fn();x.restore();};
   panel(-640,()=>sideCab(-1));panel(0,cab);panel(640,()=>sideCab(1));
   if(lamp){x.fillStyle='#ffd98a1f';x.fillRect(0,0,640,500);}
+  dash();
+  if(camMode==='big'&amp;&amp;Math.abs(look)<20){x.save();x.translate(113,30);x.scale(2.5,2.5);cctv(0,0);x.restore();}
   incidentCam();arrest();
   if(Math.abs(look)>300){rr(250,24,140,18,9,'#0b0d12cc');text(look<0?'СМОТРИШЬ ВЛЕВО':'СМОТРИШЬ ВПРАВО',320,37,11,'#fff');}
-  else if(!pos&amp;&amp;station===1){rr(170,222,300,18,9,'#0b0d12cc');text('веди пальцем по стеклу: поверни голову',320,235,11,'#fff');}
+  else if(!pos&amp;&amp;station===1&amp;&amp;camMode!=='big'){rr(170,222,300,18,9,'#0b0d12cc');text('веди пальцем по стеклу: поверни голову',320,235,11,'#fff');}
 }
 $('c').addEventListener('pointerdown',e=>{if(view!=='cab')return;lookDrag={x:e.clientX,y:e.clientY,look};$('c').setPointerCapture(e.pointerId);});
 $('c').addEventListener('pointermove',e=>{if(lookDrag)look=Math.max(-640,Math.min(640,lookDrag.look-(e.clientX-lookDrag.x)*640/$('c').clientWidth*1.7));});
@@ -1028,13 +1428,63 @@ $('c').addEventListener('pointerup',e=>{
 $('c').addEventListener('pointercancel',()=>lookDrag=null);
 // кнопки на пульте
 function press(X,Y){
+  // монитор: салон, борт, борт крупно
+  if(camMode==='big'&amp;&amp;X>100&amp;&amp;X<540&amp;&amp;Y>20&amp;&amp;Y<305){camMode='salon';return;}
+  if(X>20&amp;&amp;X<196&amp;&amp;Y>30&amp;&amp;Y<146){camMode=camMode==='salon'?'side':camMode==='side'?'big':'salon';return;}
   if(Math.hypot(X-497,Y-444)<34){if(!done)setLever('brake',1);return;}
   if(Y<362||Y>396)return;
   const k=Math.floor((X-118)/51);
   if(k===2)lamp=!lamp;
   if(k===4)whistle();
   if(k===5)wipers=!wipers;
+  if(k===6){soundOn=!soundOn;if(soundOn){startSound();audio&amp;&amp;audio.resume();}else quiet();}
 }
+// звуки собраны прямо в браузере: тяговый привод, качение, стыки, тормоза, сигналы
+let soundOn=true,snd=null,joint=0,seen=true,chimes=0;
+function startSound(){
+  if(snd||!soundOn){if(audio&amp;&amp;soundOn&amp;&amp;seen)audio.resume();return;}
+  try{
+    audio=audio||new AudioContext();audio.resume();
+    const noise=audio.createBuffer(1,audio.sampleRate*2,audio.sampleRate),data=noise.getChannelData(0);
+    let last_=0;for(let i=0;i<data.length;i++){last_=(last_+.04*(Math.random()*2-1))/1.04;data[i]=last_*3.2+(Math.random()-.5)*.12;}
+    const out=audio.createGain();out.gain.value=.8;out.connect(audio.destination);
+    const chain=(src,type,freq,qv)=>{const f=audio.createBiquadFilter(),g=audio.createGain();f.type=type;f.frequency.value=freq;f.Q.value=qv;g.gain.value=0;src.connect(f);f.connect(g);g.connect(out);return {f,g};};
+    const loop=()=>{const n=audio.createBufferSource();n.buffer=noise;n.loop=true;n.start();return n;};
+    const osc=type=>{const o=audio.createOscillator();o.type=type;o.start();return o;};
+    const m1=osc('sawtooth'),m2=osc('square'),hum=osc('sine');
+    snd={out,noise,m1,m2,hum,t1:chain(m1,'lowpass',900,4),t2:chain(m2,'bandpass',1400,6),h:chain(hum,'lowpass',400,1),roll:chain(loop(),'lowpass',300,.7),air:chain(loop(),'highpass',2600,.7)};
+  }catch(e){snd=null;}
+}
+function soundStep(){
+  if(!snd||!audio)return;
+  const t=audio.currentTime,v=speed*3.6,moving=!ev&amp;&amp;!done&amp;&amp;v>.5,power=moving?Math.max(lever.gas,lever.brake*.7):0;
+  const set=(p,val)=>p.setTargetAtTime(val,t,.08);
+  // привод «поёт» ступенями: тон растёт, потом переключается ниже и растёт снова
+  const stage_=v<35?v/35:v<80?(v-35)/45:(v-80)/100,base_f=v<35?110:v<80?200:290;
+  set(snd.m1.frequency,base_f+stage_*260);set(snd.m2.frequency,(base_f+stage_*260)*2.97);set(snd.hum.frequency,55+v*.8);
+  set(snd.t1.g.gain,power*.07);set(snd.t2.g.gain,power*.02);set(snd.h.g.gain,.05);
+  set(snd.roll.f.frequency,180+v*6);set(snd.roll.g.gain,moving?Math.min(.55,v/260):0);
+  set(snd.air.g.gain,lever.brake&amp;&amp;moving&amp;&amp;v<45?.06*lever.brake:0);
+  const j=Math.floor(W()/25);
+  if(j!==joint){joint=j;if(moving)for(const [d,g] of [[0,.5],[.09,.35],[.24,.4],[.33,.3]]){
+    const n=audio.createBufferSource(),f=audio.createBiquadFilter(),a=audio.createGain(),at=t+d*Math.min(2,60/(v+10));
+    n.buffer=snd.noise;f.type='bandpass';f.frequency.value=170;f.Q.value=2;a.gain.setValueAtTime(g*Math.min(1,v/60),at);a.gain.exponentialRampToValueAtTime(.001,at+.07);
+    n.connect(f);f.connect(a);a.connect(snd.out);n.start(at,Math.random(),.09);}}
+}
+function chime(notes){
+  chimes++;
+  if(!snd||!soundOn)return;
+  notes.forEach((f,i)=>{const o=audio.createOscillator(),a=audio.createGain(),at=audio.currentTime+i*.28;o.frequency.value=f;a.gain.setValueAtTime(.12,at);a.gain.exponentialRampToValueAtTime(.001,at+.6);o.connect(a);a.connect(snd.out);o.start(at);o.stop(at+.65);});
+}
+function say(t){
+  if(!snd||!soundOn||!window.speechSynthesis)return;
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ru-RU';speechSynthesis.speak(u);}catch(e){}
+}
+function quiet(){if(audio)audio.suspend();if(window.speechSynthesis)speechSynthesis.cancel();}
+addEventListener('pointerdown',startSound,true);addEventListener('keydown',startSound,true);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)quiet();else if(soundOn&amp;&amp;seen&amp;&amp;audio)audio.resume();});
+// пока игра прокручена за экран, она молчит
+new IntersectionObserver(([e])=>{seen=e.isIntersecting;if(!seen)quiet();else if(soundOn&amp;&amp;audio)audio.resume();}).observe($('c'));
 function whistle(){
   whistled++;
   try{
@@ -1044,16 +1494,17 @@ function whistle(){
   }catch(e){}
   if(navigator.vibrate)navigator.vibrate(80);
 }
-$('view').onclick=()=>{view=view==='cab'?'side':'cab';$('cabin').classList.toggle('side',view==='side');$('view').textContent=view==='cab'?'ВИД СБОКУ':'ВИД ИЗ КАБИНЫ';};
+$('view').onclick=()=>{view=view==='cab'?'side':'cab';look=goal=0;$('cabin').classList.toggle('side',view==='side');$('view').textContent=view==='cab'?'ВИД СБОКУ':'ВИД ИЗ КАБИНЫ';};
 function draw(){
   x.setTransform($('c').width/640,0,0,$('c').height/500,0,0);
   if(view==='cab'){interior();return;}
+  dash();
   x.fillStyle='#222731';x.fillRect(0,360,640,140);
   scenery();
   bankSide();
   // соседний путь позади
   x.fillStyle='#5a4a42';x.fillRect(0,262,640,10);for(let X=-mod(W()*K-pan,14);X<650;X+=14)rr(X,266,8,5,1,'#3b2c22');line('#aeb4bc',2,0,265,640,265);
-  fencesSide();bridgesSide();poles(false);platform();
+  detailsSide();walkersSide();fencesSide();farSide();bridgesSide();crossSide();poles(false);platform();peopleSide();
   for(let X=mod(-W()*K+pan,24)-24;X<650;X+=24){rr(X,309,13,8,1,'#3b2c22');rr(X+2,331,15,10,1,'#46352a');}
   for(const [Y,w] of [[307,4],[329,5]]){line('#6e625c',w+3,0,Y+2,640,Y+2);line('#dfe4ea',w,0,Y,640,Y);}
   const head=NOSE-CAR+pan;
@@ -1069,16 +1520,20 @@ function draw(){
       x.strokeStyle='#ffb02f';x.lineWidth=2;x.strokeRect(X-4,199,38,80);}
     if(st&amp;&amp;st.id==='person')walker(NOSE+104+pan,309,70,st.k);
   }
-  if(intruder)spots.forEach((n,i)=>{
-    const X=head-(n-1)*GAP+CAR/2;
-    portrait(X,146,i,found.includes(n));line(found.includes(n)?'#2bd36f':'#ff4433',2,X,183,X,192);
+  if(helper.out)uniform(NOSE+pan-120-Math.min(1,helper.t/4)*260,298,62);
+  if(intruder)marks().forEach(n=>{
+    if(!seenCams.includes(n))return;
+    const X=head-(n-1)*GAP+CAR/2,ok=found.indexOf(n),empty=n===fake&amp;&amp;fakeSeen;
+    if(ok>=0)portrait(X,146,ok%2,true);
+    else{circ(X,146,empty?20:24+Math.sin(performance.now()/180)*2,empty?'#6f7682':'#d8231b');text(empty?'✕':'?',X,156,28,'#fff');if(empty)text('пусто',X,180,11,'#fff');}
+    line(ok>=0?'#2bd36f':empty?'#6f7682':'#ff4433',2,X,183,X,192);
   });
   for(let X=mod(-W()*K*1.5+pan*1.5,90)-90;X<660;X+=90){const m=mAt(X);if(urban(m)>.4||nearWater(m))continue;x.fillStyle='#3f5a2c';x.beginPath();x.ellipse(X,360,26,9+(speed>30?0:3),0,0,6.283);x.fill();}
   frontFence();
   if(speed>30)for(let i=0;i<8;i++)line('#ffffff55',1,mod(i*83-W()*K*2,700)-60,120+i*23,mod(i*83-W()*K*2,700)-60+(speed-25)*2,120+i*23);
   poly('#343a46',0,360,640,360,640,500,0,500);line('#8a919e',3,0,361,640,361);
   hud();arrest();
-  rr(180,336,280,18,9,'#0b0d12cc');x.fillStyle='#fff';x.font='12px sans-serif';x.textAlign='center';x.fillText(intruder&amp;&amp;!reported&amp;&amp;!done?'найди портреты и тапни по вагону: '+found.length+' из '+spots.length:'веди пальцем вправо: до хвоста состава',320,349);
+  rr(180,336,280,18,9,'#0b0d12cc');x.fillStyle='#fff';x.font='12px sans-serif';x.textAlign='center';x.fillText(intruder&amp;&amp;!reported&amp;&amp;!done?'проверь метки «?»: '+checked()+' из '+marks().length:'веди пальцем вправо: до хвоста состава',320,349);
 }
 function frame(now){
   const dt=Math.min((now-last)/1000||0,.05);last=now;
@@ -1086,15 +1541,29 @@ function frame(now){
     if(speed>0||pos>0)time+=dt;
     if(evWhen!==null&amp;&amp;pos>target*evWhen)incident();
     if(when!==null&amp;&amp;pos>target*when)alarm();
+    const blocked=helper.out||volt==='off';
+    if(blocked&amp;&amp;lever.gas)setLever('gas',0);
     const a=lever.brake?-5*lever.brake-.35:lever.gas?3*lever.gas:-.35;
-    if(!ev){speed=Math.max(0,Math.min(50,speed+a*dt));pos+=speed*dt;}
+    if(!ev){
+      let v=speed+a*dt;
+      if(!lever.brake&amp;&amp;lever.gas){
+        const cap=lever.gas*160/3.6;
+        // набирает только до потолка; убрал рычаг ниже, поезд плавно сбавляет
+        v=speed<=cap?Math.min(cap,v):Math.max(cap,speed-.8*dt);
+      }
+      speed=Math.max(0,Math.min(160/3.6,v));pos+=speed*dt;}
     if(!ev&amp;&amp;speed===0&amp;&amp;pos>20&amp;&amp;!keys.gas&amp;&amp;Math.abs(target-pos)<40)finish();
-    else if(pos>target+40){done=true;station++;$('msg').textContent='Проскочил станцию. Тормози раньше.'+verdict()+ending();mark();}
+    else if(pos>target+40){done=true;station++;$('msg').textContent='Проскочил станцию. Тормози раньше.'+verdict()+ending();mark();if(station>LAST)summary();save();}
   }
-  draw();requestAnimationFrame(frame);
+  rules(dt);soundStep();draw();requestAnimationFrame(frame);
 }
 window.state=()=>({pos,speed,target,done,score,intruder,reported,gas:lever.gas,brake:lever.brake,station});
-setLever('gas',0);setLever('brake',0);reset();requestAnimationFrame(frame);
+let sure=0;
+$('fresh').onclick=()=>{
+  if(Date.now()-sure>4000){sure=Date.now();$('fresh').textContent='ТОЧНО? ЖМИ ЕЩЁ РАЗ';setTimeout(()=>$('fresh').textContent='НОВЫЙ РЕЙС',4000);return;}
+  sure=0;$('fresh').textContent='НОВЫЙ РЕЙС';station=LAST+1;done=true;helper.out=false;reset();save();
+};
+setLever('gas',0);setLever('brake',0);load();reset();requestAnimationFrame(frame);
 </script>
 </body>
 </html>
