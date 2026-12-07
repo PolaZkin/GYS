@@ -336,7 +336,7 @@ a{color:#cfd4dc}
 @media(prefers-reduced-motion:reduce){#report.alarm{animation:none}}
 #route{columns:2;column-gap:10px;margin:0 0 10px;padding:8px 10px;list-style:none;border:1px solid #6f7682;border-radius:12px;text-align:left;font-size:14px;line-height:1.5;counter-reset:s}
 #route li{counter-increment:s;break-inside:avoid;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#route li::before{content:counter(s)&quot;. &quot;;color:#8a919e}
-#route li.was{color:#6f7682}#route li.was::after{content:&quot; ✓&quot;;color:#3fd46a}#route li.next{color:#111317;background:#cfd4dc;border-radius:4px;font-weight:700}#route li.next::before{color:#111317}
+#route.s{font-size:12px;line-height:1.35}#route.s li[data-p=&quot;1&quot;]{font-weight:700}#route.s li[data-p=&quot;0&quot;]{color:#8a919e;font-size:11px}#route li.was{color:#6f7682}#route li.was::after{content:&quot; ✓&quot;;color:#3fd46a}#route li.next{color:#111317;background:#cfd4dc;border-radius:4px;font-weight:700}#route li.next::before{color:#111317}
 canvas{touch-action:pan-y}#c{touch-action:none}
 .box{border:2px solid #e9d34a;border-radius:12px;padding:10px 12px;margin:10px 0 0;background:#171a20;text-align:left}
 .box[hidden]{display:none}.box b{display:block;margin-bottom:6px}.box button{display:block;width:100%;padding:12px 10px;margin-top:8px;text-align:left;font-size:15px;touch-action:manipulation}
@@ -353,6 +353,7 @@ canvas{touch-action:pan-y}#c{touch-action:none}
 #inv .pp{display:flex;gap:2px;flex-wrap:wrap}#inv .pp i{flex:1 1 0;min-width:4px;max-width:14px;height:6px;border-radius:2px;background:#3fd46a;box-shadow:0 0 4px #3fd46a66}#inv .ic.bad .pp i{background:#ff7a5a;box-shadow:0 0 4px #ff7a5a66}#inv .pp i.e{background:#2a2f38;box-shadow:none}
 #inv .ic>button{padding:6px;font-size:12px;touch-action:manipulation;background:linear-gradient(#3a4250,#232831)}#inv .ic.bad>button{background:linear-gradient(#6a3030,#3a1818)}
 #inv .em{grid-column:1/-1;color:#9aa1ad;font-size:13px;padding:24px 8px;text-align:center}
+#toast{position:absolute;left:6%;right:6%;top:22%;z-index:8;display:none;pointer-events:none;text-align:center;background:linear-gradient(#7a1d1d,#451010);border:2px solid #ff7a5a;border-radius:12px;padding:10px 12px;box-shadow:0 6px 18px #000a}#toast b{display:block;font-size:16px;letter-spacing:.06em}#toast span{display:block;font-size:12px;color:#ffd0c4;margin-top:3px}#toast.go{animation:ti .35s ease-out}@keyframes ti{from{transform:translateY(-14px) scale(.92);opacity:0}}
 #radio{position:absolute;left:62%;top:1%;width:35%;height:8%;min-width:120px;padding:2px 4px;border-radius:7px;border:2px solid #0a0c10;background:linear-gradient(#323843,#171a20);box-shadow:inset 0 1px 0 #ffffff26,0 2px 4px #0009;display:none;z-index:3;touch-action:manipulation;color:#cfd5de;font:700 10px/1.1 monospace;text-align:left;overflow:hidden}#radio .rw{display:flex;align-items:center;gap:5px;height:100%}#radio .rl{flex:1;min-width:0;background:#0a1a12;border-radius:4px;padding:3px 5px;box-shadow:inset 0 0 4px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#radio small{display:inline;font-size:9px;color:#5f8d70;margin-right:4px}#radio b{display:inline;font-size:10px;color:#6b8f78;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#radio #rOff{width:22px;height:22px;line-height:22px;flex:none;text-align:center;border-radius:50%;background:#2a2f38;border:1px solid #05070a;font-size:14px;color:#9aa1ad;box-shadow:inset 0 1px 0 #ffffff22}#radio.on b{color:#7dffa3;text-shadow:0 0 5px #3fd46a}#radio.on small{color:#7fc896}#radio.on #rOff{color:#ff6b5b}
 #item{position:absolute;left:0;bottom:0;width:100%;height:84%;display:none;pointer-events:none;z-index:4;background:none;border:0;border-radius:0}
 #secret{position:absolute;left:90%;top:80%;width:30px;height:30px;border-radius:50%;border:2px solid #05070a;background:radial-gradient(circle at 35% 30%,#ff8a7a,#d8231b 55%,#6d130e);box-shadow:0 0 8px #ff3b2f99,0 2px 3px #000;display:none;z-index:3;padding:0;touch-action:manipulation}
@@ -460,6 +461,7 @@ canvas{touch-action:pan-y}#c{touch-action:none}
 <div class=&quot;box&quot; id=&quot;acts&quot; hidden></div>
 <button type=&quot;button&quot; class=&quot;wide&quot; id=&quot;train&quot;>Режим стажёра: выкл</button></div>
 <div id=&quot;hm&quot;></div>
+<div id=&quot;toast&quot;></div>
 <div id=&quot;inv&quot;></div>
 <canvas id=&quot;item&quot; width=&quot;960&quot; height=&quot;630&quot;></canvas>
 <button type=&quot;button&quot; id=&quot;radio&quot;><div class=&quot;rw&quot;><span class=&quot;rl&quot;><small>РАДИО</small><b>выкл</b></span><span id=&quot;rOff&quot;>⏻</span></div></button>
@@ -474,13 +476,30 @@ canvas{touch-action:pan-y}#c{touch-action:none}
 const $=id=>document.getElementById(id),x=$('c').getContext('2d');
 const keys={gas:false,brake:false};
 // название, км от Москвы (примерно), что вокруг станции, что на перегоне после неё
-const STOPS=[['Москва (Ленинградский)',0,'city','city'],['Химки',19,'city','forest'],['Сходня',30,'houses','forest'],['Зеленоград-Крюково',40,'city','field'],
+const STOPS_L=[['Москва (Ленинградский)',0,'city','city'],['Химки',19,'city','forest'],['Сходня',30,'houses','forest'],['Зеленоград-Крюково',40,'city','field'],
 ['Алабушево',43,'houses','forest'],['Поварово-1',52,'houses','forest'],['Подсолнечная',65,'town','field'],['Покровка',75,'houses','field'],['Клин',89,'town','forest'],
 ['Решетниково',105,'houses','forest'],['Завидово',119,'forest','water'],['Редкино',132,'factory','field'],['Чуприяновка',154,'houses','field'],['Тверь',167,'city','city']];
-const LAST=STOPS.length-1;
-const POST=new Set([0,3,6,8,11,13]);
+// Сапсан: Москва — Санкт-Петербург. Пятый элемент: true = плановая остановка (красная на схеме)
+const STOPS_S=[['Москва (Ленинградский)',0,'city','city',true],['Химки',19,'city','forest'],['Сходня',30,'houses','forest'],['Фирсановская',35,'houses','forest'],['Зеленоград-Крюково',40,'city','field',true],
+['Алабушево',43,'houses','forest'],['Поварово-1',52,'houses','forest'],['Подсолнечная',65,'town','field'],['Покровка',75,'houses','field'],['Клин',89,'town','forest',true],
+['Решетниково',105,'houses','forest'],['Завидово',119,'forest','water'],['Редкино',132,'factory','field'],['Чуприяновка',154,'houses','field'],['Тверь',167,'city','field',true],
+['Лихославль',193,'town','forest'],['Калашниково',210,'houses','field'],['Спирово',237,'houses','forest'],['Вышний Волочёк',283,'town','water'],['Фирово',306,'houses','forest'],
+['Бологое-Московское',330,'town','forest',true],['Березайка',352,'houses','forest'],['Угловка',384,'houses','field',true],['Окуловка',424,'town','forest',true],['Малая Вишера',478,'town','water'],
+['Чудово-Московское',520,'town','field',true],['Любань',558,'houses','forest'],['Тосно',584,'town','field'],['Колпино',618,'factory','city'],['Санкт-Петербург',644,'city','city',true]];
+const SAP0=(()=>{try{return localStorage.getItem('gys-sapsan')==='1';}catch(e){return false;}})();
+const POST_L=new Set([0,3,6,8,11,13]);
+let STOPS=SAP0?STOPS_S:STOPS_L,LAST=STOPS.length-1,POST=SAP0?new Set(STOPS_S.map((t,i)=>t[4]?i:-1).filter(i=>i>=0)):POST_L;
+let stopAt=-1,accT=0;
+const planned=i=>STOPS===STOPS_L||!!STOPS[i][4];
+const isStop=i=>!!STOPS[i]&amp;&amp;(planned(i)||stopAt===i);
+const legLen=i=>(sapsan?900+(STOPS[i][1]-STOPS[i-1][1])*75:1300+(STOPS[i][1]-STOPS[i-1][1])*110);
+const nsIdx=()=>{let j=Math.min(LAST,station);while(j<LAST&amp;&amp;!isStop(j))j++;return j;};
+const distStop=()=>{let d=target-pos;if(!sapsan)return d;for(let j=station;j<LAST&amp;&amp;!isStop(j);j++)d+=legLen(j+1);return d;};
+const routeName=()=>sapsan?'Москва — Санкт-Петербург':'Москва — Тверь';
 const nextPost=()=>{for(let i=leg()+1;i<=LAST;i++)if(POST.has(i))return i;return LAST;};
-for(const t of STOPS){const li=document.createElement('li');li.textContent=t[0].replace('Москва (Ленинградский)','Москва Лен.').replace('Зеленоград-Крюково','Крюково')+(POST.has(STOPS.indexOf(t))?' · ТБ':'');$('route').append(li);}
+function buildRoute(){const r=$('route');r.innerHTML='';r.className=sapsan?'s':'';
+  STOPS.forEach((t,i)=>{const li=document.createElement('li');li.textContent=t[0].replace('Москва (Ленинградский)','Москва Лен.').replace('Зеленоград-Крюково','Крюково').replace('Бологое-Московское','Бологое').replace('Чудово-Московское','Чудово').replace('Вышний Волочёк','В. Волочёк').replace('Санкт-Петербург','С.-Петербург')+(POST.has(i)?' · ТБ':'');li.dataset.p=planned(i)?'1':'0';r.append(li);});}
+function applyRoute(sap){STOPS=sap?STOPS_S:STOPS_L;LAST=STOPS.length-1;POST=sap?new Set(STOPS_S.map((t,i)=>t[4]?i:-1).filter(i=>i>=0)):POST_L;TRUSS=sap?{}:TRUSS_L;OVER=sap?{}:OVER_L;FENCED=sap?new Set():FENCED_L;SAVE=sap?'gys-driver-sap':'gys-driver';buildRoute();$('route').setAttribute('aria-label','Маршрут '+routeName());}
 function mark(){const to=done?station-1:station;[...$('route').children].forEach((li,i)=>li.className=i<to||(done&amp;&amp;i===to)?'was':i===to?'next':'');}
 const leg=()=>Math.max(0,Math.min(LAST-1,(done?station-1:station)-1));
 // мир непрерывный: base копит пройденное, поэтому на отправлении ничего не прыгает
@@ -515,19 +534,19 @@ function reset(){inv.kit=Math.max(inv.kit||0,1);helper.watch=false;helper.tail=n
   pos=0;time=0;done=false;
   setLever('gas',0);setLever('brake',0);
   setTimeout(()=>{intruder=reported=false;spots=[];found=[];fake=0;fakeSeen=false;harsh=false;fast=false;since_=0;$('report').classList.remove('alarm');$('report').disabled=true;$('report').innerHTML='РАЦИЯ<br>СООБЩИТЬ ТБ';
-    const z=station===1||station-lastZ>=(patrol?3:2)||Math.random()<(patrol?.2:alertNext?.85:.6);patrol=false;
+    const z=sapsan?(station===1||(station-lastZ>=3&amp;&amp;Math.random()<.5)):station===1||station-lastZ>=(patrol?3:2)||Math.random()<(patrol?.2:alertNext?.85:.6);patrol=false;
     when=z?.15+Math.random()*.3:null;
     when2=(when!==null&amp;&amp;target>1400&amp;&amp;Math.random()<.55)?Math.min(.9,when+.22+Math.random()*.2):null;
     evWhen=when===null?((station===2||Math.random()<.6)?.25+Math.random()*.3:null):(station>2&amp;&amp;Math.random()<.3?.4+Math.random()*.3:null);callWhen=Math.random()<.3?.15+Math.random()*.6:null;guard();helper.checked=false;save();});
-  target=1300+(STOPS[station][1]-STOPS[station-1][1])*110;mark();
-  chime([520,660,780]);say('Следующая станция '+STOPS[station][0].replace(' (Ленинградский)',''));$('msg').textContent='Следующая: '+STOPS[station][0]+' ('+(STOPS[station][1]-STOPS[station-1][1])+' км). Встань носом ровно у знака «СТОП». Очки: '+score;}
-const ending=()=>station>LAST?' Маршрут Москва — Тверь пройден, итог: '+score+'! Двинь рычаг, чтобы начать заново.':' Двинь рычаг, чтобы ехать дальше.';
+  target=legLen(station);stopAt=-1;accT=0;mark();
+  chime([520,660,780]);say(isStop(station)?'Следующая станция '+STOPS[station][0].replace(' (Ленинградский)',''):'Следуем без остановки');$('msg').textContent=legMsg()+' Очки: '+score;}
+const ending=()=>station>LAST?' Маршрут '+routeName()+' пройден, итог: '+score+'! Двинь рычаг, чтобы начать заново.':' Двинь рычаг, чтобы ехать дальше.';
 const MEDIC={t:'Одному из задержанных стало плохо.',stop:false,a:['Вызвать скорую на станцию по 112','Пусть посидит, само пройдёт','Отпустить его домой'],why:'После такой поездки травмы и шок видны не сразу, нужен врач.'};
 let medic=false;
 function summary(){
   if(score>best)best=score;
   const bad=stats.missed+stats.harsh+stats.fast+stats.errors,grade=bad===0?'Машинист первого класса':bad<=3?'Машинист второго класса':'Стажёр: есть над чем работать';
-  const box=$('sum');head(box,'Рейс Москва — Тверь: разбор');
+  const box=$('sum');head(box,'Рейс '+routeName()+': разбор');
   box.append(Object.assign(document.createElement('div'),{style:'white-space:pre-line',textContent:[
     'Звание: '+grade,'Очки: '+score+' (лучший результат: '+best+')','Репутация у ТБ: '+rep+'/100','Тревог на составе: '+stats.signals+', из них с ложной меткой: '+stats.fake,
     'Задержано: '+stats.caught+', упущено: '+stats.missed,'Помощник не пустил к составу: '+stats.blocked,
@@ -539,7 +558,7 @@ function summary(){
 }
 function finish(){
   done=true;
-  const miss=Math.abs(target-pos),limit=Math.round(target/29)+22+(intruder?40:0);
+  const miss=Math.abs(target-pos),limit=Math.round((target+accT)/(sapsan?60:29))+22+(intruder?40:0);
   let got=Math.max(0,Math.round(100-miss*5));
   if(got&amp;&amp;time<=limit)got+=20;
   score+=got;station++;chime([660,520]);
@@ -582,7 +601,7 @@ try{trainee=localStorage.getItem('gys-trainee')==='1';}catch(e){}
 function dispatch(t){news.unshift('Диспетчер: '+t);news=news.slice(0,3);const b=$('news');head(b,'Диспетчер');for(const n of news)b.append(Object.assign(document.createElement('div'),{style:'margin-top:4px;font-size:12px',textContent:n}));}
 const blank=()=>({signals:0,fake:0,caught:0,missed:0,harsh:0,fast:0,errors:0,answer:0,reports:0,blocked:0});
 let stats=blank(),best=0;
-const SAVE='gys-driver';
+let SAVE=SAP0?'gys-driver-sap':'gys-driver';
 function save(){try{localStorage.setItem(SAVE,JSON.stringify({station,score,tally,stats,lastZ,best,rep}));}catch(e){}}
 function load(){try{const d=JSON.parse(localStorage.getItem(SAVE));if(d){best=d.best||0;rep=d.rep??50;if(d.station>1&amp;&amp;d.station<=LAST){station=d.station;score=d.score;tally=d.tally;stats={...blank(),...d.stats};lastZ=Math.min(d.lastZ,d.station-1);}}}catch(e){}}
 function button(box,label,fn,cls){const b=document.createElement('button');b.type='button';b.textContent=label;if(cls)b.className=cls;b.onclick=fn;box.append(b);return b;}
@@ -618,7 +637,7 @@ function finish_report(){
   caught=Array.from({length:handled+spots.length},(_,i)=>({...outfit(),panama:i%2===1}));
   $('report').classList.remove('alarm');$('report').textContent='ТБ ЗНАЕТ';$('report').disabled=true;
   say('Принято. Наряд встретит на станции.');
-  $('msg').textContent='ТБ принял: наряд встретит на станции.';
+  $('msg').textContent='ТБ принял: наряд встретит на станции.'+plan_stop();
 }
 function actions(){
   const box=$('acts');head(box,crit?'Опасная зона: плавная остановка, затем запрос':'Что ещё сделать');
@@ -643,16 +662,16 @@ function alarm(){
   const cars=[1,2,3,4,5].sort(()=>Math.random()-.5),count=1+Math.floor(Math.random()*3);
   spots=cars.slice(0,count);found=[...spots];fake=0;fakeSeen=false;harsh=fast=false;since_=0;
   seenCams=[1,2,3,4,5];camShow=null;crit=false;volt='on';announced=false;alarmAt=time;tbOpen=false;stats.signals++;
-  notice(true);
+  found=[];$('report').disabled=true;$('report').classList.remove('alarm');
 }
 function wave(){
   when2=null;if(!intruder||done)return;
   const free=[1,2,3,4,5].filter(n=>!spots.includes(n)).sort(()=>Math.random()-.5),add=free.slice(0,1+Math.floor(Math.random()*2));
   if(!add.length)return;
   stats.signals++;alarmAt=time;
-  if(reported){handled+=spots.length;spots=add;reported=false;$('report').innerHTML='РАЦИЯ<br>СООБЩИТЬ ТБ';}
+  if(reported){handled+=spots.length;spots=add;reported=false;found=[];$('report').innerHTML='РАЦИЯ<br>СООБЩИТЬ ТБ';$('report').disabled=true;$('report').classList.remove('alarm');}
   else spots=spots.concat(add);
-  found=[...spots];seenCams=[1,2,3,4,5];notice(false);
+  seenCams=[1,2,3,4,5];
 }
 function phone(){
   callWhen=null;if(intruder||ev||done)return;
@@ -838,6 +857,7 @@ function platform(){
 function sign(){
   for(const st of stations()){
     const X=NOSE+(st.m-pos)*K+pan;if(X<-40||X>680)continue;
+    if(!isStop(st.i)){line('#d9dde3',4,X,300,X,170);rr(X-46,150,92,22,4,'#1f4e8c');x.fillStyle='#fff';x.font='bold 11px sans-serif';x.textAlign='center';x.fillText(st.name.replace(' (Ленинградский)',''),X,165);continue;}
     line('#d9dde3',4,X,300,X,150);rr(X-30,128,60,26,4,'#b5231d');x.fillStyle='#fff';x.font='bold 17px sans-serif';x.textAlign='center';x.fillText('СТОП',X,147);
   }
 }
@@ -862,33 +882,50 @@ function roof(X){
 function carS(X,head,tail){
   const R=head?X+CAR-62:X+CAR;
   roof(X);
-  const body=x.createLinearGradient(0,192,0,282);body.addColorStop(0,'#ffffff');body.addColorStop(.3,'#eef1f5');body.addColorStop(.75,'#cfd5dd');body.addColorStop(1,'#8e96a2');
-  rr(X,192,R-X,90,head?3:9,body);
-  x.fillStyle='#1d4e9e';x.fillRect(X,262,R-X,13);x.fillStyle='#e3261c';x.fillRect(X,258,R-X,3);
-  x.fillStyle='#4a4f58';x.fillRect(X,275,R-X,8);
-  rr(X+8,208,R-X-16,34,8,'#1b2430');
-  for(let a=18;a<R-X-30;a+=30)windowGlass(X+a,212,22,26);
-  for(const d of [30,R-X-70]){rr(X+d,200,26,60,4,'#e6eaef');line('#9aa2ad',1.5,X+d+13,202,X+d+13,258);circ(X+d+4,238,2.2,'#3fd46a');}
-  line('#ffffffcc',1.5,X+4,196,R-4,196);line('#8a929e',1,X+4,248,R-4,248);
-  rr(X+80,282,50,11,2,'#3a3e45');rr(X+140,282,30,9,2,'#4b5058');
+  const OR='#f0522d',BL='#7f9bd6';
+  const body=x.createLinearGradient(0,192,0,284);body.addColorStop(0,'#ffffff');body.addColorStop(.4,'#f1f3f6');body.addColorStop(.8,'#d9dee5');body.addColorStop(1,'#aab2bf');
+  rr(X,192,R-X,92,head?3:13,body);
+  // ленточное остекление: широкие тёмные окна с тонкими стойками
+  rr(X+5,204,R-X-10,38,9,'#0e141b');
+  for(let a=12;a<R-X-30;a+=29){rr(X+a,207,25,32,4,'#17222e');poly('#a9c8e855',X+a+3,209,X+a+10,209,X+a+3,234);}
+  // двойная полоса: оранжевая сверху, синяя снизу, и широкий голубой цоколь
+  x.fillStyle=OR;x.fillRect(X,248,R-X,4);x.fillStyle='#5f7fc4';x.fillRect(X,252,R-X,3);
+  x.fillStyle=BL;x.fillRect(X,267,R-X,13);x.fillStyle='#a7bbe6';x.fillRect(X,267,R-X,2);
+  x.fillStyle='#2b3038';x.fillRect(X,280,R-X,5);
+  // двери: белые с контуром, овальное окошко
+  for(const d of [26,R-X-64]){rr(X+d,196,30,70,9,'#f7f8fa');x.strokeStyle='#aab2bf';x.lineWidth=1.3;x.beginPath();x.roundRect(X+d,196,30,70,9);x.stroke();rr(X+d+9,214,12,24,6,'#14202c');line('#c4cad3',1.2,X+d+26,200,X+d+26,262);}
+  // логотип: крыло и надпись
+  if(R-X>140){const lx=X+(R-X)*.52;x.fillStyle=OR;x.beginPath();x.moveTo(lx-26,262);x.lineTo(lx-12,252);x.lineTo(lx-6,254);x.lineTo(lx-14,264);x.closePath();x.fill();
+    x.font='italic bold 11px sans-serif';x.textAlign='left';x.fillText('САПСАН',lx-2,264);}
+  line('#ffffffcc',1.5,X+4,196,R-4,196);
+  // обтекатели и тележки
+  for(const wx of [X+44,head?X+CAR-60:X+CAR-44]){rr(wx-34,278,68,8,4,'#232830');}
+  rr(X+80,286,50,8,2,'#3a3e45');rr(X+140,286,30,7,2,'#4b5058');
   wheels(X+44);wheels(head?X+CAR-60:X+CAR-44);
-  for(const wx of [X+44,head?X+CAR-60:X+CAR-44]){line('#6a717c',3,wx-30,288,wx+30,288);for(const dx of [-18,18])circ(wx+dx,296,3,'#e9d34a');}
+  for(const wx of [X+44,head?X+CAR-60:X+CAR-44]){line('#6a717c',3,wx-30,291,wx+30,291);for(const dx of [-18,18])circ(wx+dx,298,3,'#e9d34a');}
   line('#3a3f47',2,X+10,181,R-30,181);for(let a=24;a<R-X-30;a+=44)rr(X+a,178,5,8,2,'#a5533a');
   if(head){
-    // длинный обтекаемый нос: белый верх, синяя юбка, красная маска
-    x.fillStyle=body;x.beginPath();x.moveTo(R-30,192);x.lineTo(R+6,192);x.bezierCurveTo(R+44,196,R+66,226,R+70,262);x.quadraticCurveTo(R+70,284,R+46,284);x.lineTo(R-44,284);x.closePath();x.fill();
-    x.fillStyle='#1d4e9e';x.beginPath();x.moveTo(R-44,284);x.lineTo(R+46,284);x.quadraticCurveTo(R+70,284,R+70,262);x.lineTo(R+22,268);x.lineTo(R-44,268);x.closePath();x.fill();
-    x.fillStyle='#e3261c';x.beginPath();x.moveTo(R+26,226);x.bezierCurveTo(R+54,232,R+66,248,R+70,262);x.lineTo(R+26,266);x.closePath();x.fill();
-    x.fillStyle='#101a26';x.beginPath();x.moveTo(R+2,200);x.bezierCurveTo(R+30,203,R+46,218,R+54,230);x.lineTo(R+10,236);x.closePath();x.fill();
-    line('#ffffff66',2,R+8,205,R+30,222);
-    rr(R+54,246,14,6,3,'#fff6c4');rr(R+34,276,34,7,2,'#e3261c');
-    const gl=x.createRadialGradient(R+60,249,1,R+60,249,18);gl.addColorStop(0,tail?'#ff4a3acc':'#fff6c4cc');gl.addColorStop(1,'#ffffff00');x.fillStyle=gl;x.fillRect(R+40,231,40,36);
-    if(tail)rr(R+56,247,8,4,2,'#ff3b2f');
-    windowGlass(R-22,214,14,24);
-    if(!tail){x.fillStyle='#d8231b';x.font='italic bold 12px sans-serif';x.textAlign='left';x.fillText('САПСАН',R-96,236);x.fillStyle='#2b3038';x.font='bold 8px sans-serif';x.fillText('ЭВС2',R-96,250);
-      rr(R-62,193,66,10,2,'#0b0d11');x.fillStyle='#ffb347';x.font='bold 8px sans-serif';x.textAlign='center';x.fillText(STOPS[LAST][0].toUpperCase(),R-29,201);}
-    const shade=x.createLinearGradient(0,196,0,284);shade.addColorStop(0,'#ffffff30');shade.addColorStop(.5,'#ffffff00');shade.addColorStop(1,'#00000044');
-    x.fillStyle=shade;x.beginPath();x.moveTo(R-30,192);x.lineTo(R+6,192);x.bezierCurveTo(R+44,196,R+66,226,R+70,262);x.quadraticCurveTo(R+70,284,R+46,284);x.lineTo(R-44,284);x.closePath();x.fill();
+    // обтекаемый нос как у Сапсана: белый конус, тёмный «колпак» кабины, оранжевый мазок, голубой низ
+    const nose=()=>{x.beginPath();x.moveTo(R-36,192);x.bezierCurveTo(R+6,192,R+44,208,R+60,238);x.bezierCurveTo(R+68,252,R+74,262,R+72,272);x.bezierCurveTo(R+70,282,R+58,285,R+46,285);x.lineTo(R-36,285);x.closePath();};
+    x.fillStyle=body;nose();x.fill();
+    x.save();nose();x.clip();
+    // голубой низ носа
+    x.fillStyle=BL;x.beginPath();x.moveTo(R-40,268);x.bezierCurveTo(R+10,266,R+50,268,R+78,266);x.lineTo(R+90,290);x.lineTo(R-40,290);x.closePath();x.fill();
+    x.fillStyle='#a7bbe6';x.fillRect(R-40,268,130,2);
+    // оранжевый мазок от лобового стекла к носу
+    x.fillStyle=OR;x.beginPath();x.moveTo(R-26,250);x.bezierCurveTo(R+4,246,R+34,238,R+52,226);x.lineTo(R+68,232);x.bezierCurveTo(R+74,246,R+76,256,R+72,268);x.lineTo(R+30,266);x.bezierCurveTo(R+8,262,R-8,256,R-26,250);x.closePath();x.fill();
+    x.restore();
+    // тёмный колпак и лобовое стекло
+    x.fillStyle='#0b1219';x.beginPath();x.moveTo(R-14,197);x.bezierCurveTo(R+22,198,R+46,212,R+58,230);x.bezierCurveTo(R+44,234,R+30,236,R+14,232);x.bezierCurveTo(R+4,226,R-6,222,R-14,222);x.closePath();x.fill();
+    x.fillStyle='#bfd9ee';x.beginPath();x.moveTo(R+6,205);x.bezierCurveTo(R+26,208,R+42,218,R+50,228);x.lineTo(R+30,230);x.bezierCurveTo(R+22,222,R+12,216,R+2,213);x.closePath();x.fill();
+    x.fillStyle='#0b1219';x.beginPath();x.moveTo(R-38,210);x.lineTo(R-12,208);x.lineTo(R-12,226);x.lineTo(R-38,228);x.closePath();x.fill();
+    // фары-блоки и оранжевый «плуг»
+    rr(R+50,242,14,7,3,tail?'#ff6a55':'#e8edf3');rr(R+56,254,12,6,3,tail?'#ff3b2f':'#fff2b8');
+    rr(R+26,285,46,6,2,OR);rr(R+34,291,36,3,1.5,'#c93a1d');
+    const gl=x.createRadialGradient(R+62,252,1,R+62,252,20);gl.addColorStop(0,tail?'#ff4a3acc':'#fff6c4aa');gl.addColorStop(1,'#ffffff00');x.fillStyle=gl;x.fillRect(R+40,232,44,42);
+    if(!tail){rr(R-62,193,66,10,2,'#0b0d11');x.fillStyle='#ffb347';x.font='bold 8px sans-serif';x.textAlign='center';x.fillText(STOPS[LAST][0].toUpperCase().replace('САНКТ-ПЕТЕРБУРГ','С.-ПЕТЕРБУРГ'),R-29,201);}
+    const shade=x.createLinearGradient(0,196,0,284);shade.addColorStop(0,'#ffffff30');shade.addColorStop(.5,'#ffffff00');shade.addColorStop(1,'#00000030');
+    x.fillStyle=shade;nose();x.fill();
   }
 }
 function car(X,head,tail){
@@ -943,7 +980,7 @@ function pantograph(X){
 }
 function hud(){
   rr(10,10,208,86,10,'#0b0d12cc');x.textAlign='left';x.fillStyle='#fff';x.font='bold 34px sans-serif';x.fillText(Math.round(speed*3.6),22,48);
-  x.font='14px sans-serif';x.fillText('км/ч',96,48);x.fillText('До остановки: '+(Math.round(target-pos)||0)+' м',22,70);x.fillText('Время: '+Math.round(time)+' с',22,88);
+  x.font='14px sans-serif';x.fillText('км/ч',96,48);x.fillText('До остановки: '+(Math.round(distStop())||0)+' м',22,70);x.fillText('Время: '+Math.round(time)+' с',22,88);
   rr(10,100,208,6,3,'#0b0d1266');rr(10,100,Math.max(3,208*speed/(VMAX()/3.6)),6,3,speed>39?'#ff6a2a':'#f1f4f8');
 }
 // вид из кабины: простая перспектива, d это расстояние вперёд в метрах
@@ -1070,7 +1107,7 @@ function cctv(X,Y){
   if(warn){x.strokeStyle=blink?'#ff3b2f':'#05070a';x.lineWidth=3;x.strokeRect(X,Y,166,106);}
 }
 // мосты, соседние пути и ограждения
-const TRUSS={0:[.45,.6],10:[.4,.62],6:[.5,.6]},OVER={1:.62,3:.55,4:.4,8:.6,12:.5},FENCED=new Set([0,1,3,6,8,13]);
+const TRUSS_L={0:[.45,.6],10:[.4,.62],6:[.5,.6]},OVER_L={1:.62,3:.55,4:.4,8:.6,12:.5},FENCED_L=new Set([0,1,3,6,8,13]);let TRUSS=SAP0?{}:TRUSS_L,OVER=SAP0?{}:OVER_L,FENCED=SAP0?new Set():FENCED_L;
 const onBridge=m=>{const t=TRUSS[leg()];return !!t&amp;&amp;m>target*t[0]&amp;&amp;m<target*t[1];};
 const fencedAt=m=>(FENCED.has(leg()+1)&amp;&amp;m>target-260&amp;&amp;m<target+170)||(FENCED.has(leg())&amp;&amp;m<170);
 function track(cx){
@@ -1320,8 +1357,8 @@ function cab(){
   for(const st of stations()){
     const ahead=st.m-pos+8;if(ahead<=3||ahead>=400)continue;
     const p=pt(3,3,ahead),k=Math.min(60,F/ahead);
-    seg('#d9dde3',Math.max(1,k*.12),pt(3,1,ahead),p);rr(p[0]-k*.9,p[1]-k*.8,k*1.8,k*.8,k*.1,'#b5231d');
-    x.fillStyle='#fff';x.font='bold '+Math.max(3,k*.5)+'px sans-serif';x.textAlign='center';x.fillText('СТОП',p[0],p[1]-k*.22);
+    seg('#d9dde3',Math.max(1,k*.12),pt(3,1,ahead),p);const stp=isStop(st.i);rr(p[0]-k*.9,p[1]-k*.8,k*1.8,k*.8,k*.1,stp?'#b5231d':'#1f4e8c');
+    x.fillStyle='#fff';x.font='bold '+Math.max(3,k*.5)+'px sans-serif';x.textAlign='center';x.fillText(stp?'СТОП':'',p[0],p[1]-k*.22);
   }
   {const st=stage();if(st&amp;&amp;st.id==='person'){
     const p=pt(0,.15,17),h=F/17*1.8;walker(p[0],p[1],h,st.k);
@@ -1368,8 +1405,8 @@ function cab(){
   }
   // левый дисплей: маршрут
   rr(110,270,150,84,8,'#00000066');rr(112,268,146,82,7,grad(268,350,'#c3c9d3','#4c525d'));rr(116,272,138,74,4,'#08131c');
-  label(here().replace('Ленинградский','Лен.'),122,286,11,'#8fd0ff','left');
-  label('До остановки: '+(Math.round(target-pos)||0)+' м',122,302,12,'#e8f4ff','left');label('Время: '+Math.round(time)+' с',122,317,12,'#e8f4ff','left');
+  label(STOPS[nsIdx()][0].replace('Ленинградский','Лен.'),122,286,11,'#8fd0ff','left');
+  label('До остановки: '+(Math.round(distStop())||0)+' м',122,302,12,'#e8f4ff','left');label('Время: '+Math.round(time)+' с',122,317,12,'#e8f4ff','left');
   line('#3b5568',3,126,334,244,334);const done01=Math.max(0,Math.min(1,pos/target));line('#3fd46a',3,126,334,126+118*done01,334);dot(126+118*done01,334,4,'#fff');dot(244,334,4,'#ff4433');
   // правый дисплей: вагоны, тяга и тормоз
   rr(380,270,150,84,8,'#00000066');rr(382,268,146,82,7,grad(268,350,'#c3c9d3','#4c525d'));rr(386,272,138,74,4,'#08131c');
@@ -1470,9 +1507,9 @@ function mark_car(n){
   let note;
   if(n===fake){fakeSeen=true;note='Вагон '+n+': ложное срабатывание, там пусто. ';}
   else{found.push(n);note='Вагон '+n+': посторонний подтверждён. ';}
-  if(checked()<marks().length){$('msg').textContent=note+'Проверь остальные метки.';return;}
+  const left=marks().length-checked();
   $('report').disabled=false;$('report').classList.add('alarm');
-  $('cams').hidden=true;$('msg').textContent=note+'Все метки проверены. Вызывай ТБ по рации.';
+  $('msg').textContent=note+(left>0?'Осмотри и остальные вагоны. ':'')+'Сообщи ТБ рацией в кабине.';
 }
 // правила, пока на составе посторонние: без рывков и не быстрее 60 после доклада
 function buildStn(){
@@ -1483,18 +1520,23 @@ function buildStn(){
 }
 function hintText(){
   if(ev)return 'Выбери ответ: сначала безопасность людей.';
-  if(intruder&amp;&amp;!reported){if(seenCams.length<5)return 'Смотри камеры вагонов 1–5 здесь же. Где сигнал, там метка.';if(checked()<marks().length)return 'Проверь остальные метки.';return 'Нажми рацию «СООБЩИТЬ ТБ» один раз.';}
+  if(intruder&amp;&amp;!reported&amp;&amp;found.length)return 'Нажми рацию «СООБЩИТЬ ТБ» один раз.';
   if(intruder&amp;&amp;reported){if(speed>60/3.6)return 'Сбавь тягу до трети и тормози мягко, не быстрее 60.';if(crit&amp;&amp;volt!=='cleared')return 'Опасная зона: плавно остановись и запроси снятие напряжения.';return 'Веди плавно к станции.';}
+  if(sapsan&amp;&amp;!isStop(station))return 'Станцию проследуй без остановки. Ближайшая остановка: «'+STOPS[nsIdx()][0]+'».';
   return 'Тяга справа задаёт скорость, тормоз слева. У знака «СТОП» тормози плавно.';
 }
 function rules(dt){
   drawItem(dt);
-  {const c=$('c');if(drunk>0){drunk=Math.max(0,drunk-dt);const k=Math.min(1,drunk/drunkMax*1.4),t=performance.now()/600;
-     c.style.filter='blur('+(k*2.6).toFixed(1)+'px) saturate('+(1+k*.4).toFixed(2)+')';for(const id of ['brake','gas','report','hm','secret'])$(id).style.filter='blur('+(k*2.2).toFixed(1)+'px)';c.style.transform='rotate('+(Math.sin(t)*k*1.6).toFixed(2)+'deg) translateX('+(Math.sin(t*1.7)*k*5).toFixed(1)+'px)';
-     if(lever.gas&amp;&amp;Math.random()<dt*2)setLever('gas',lever.gas+(Math.random()-.5)*.18*k);
+  {const c=$('c');if(drunk>0){drunk=Math.max(0,drunk-dt*.4);const k=Math.min(1.9,1.5*Math.pow(drunk/80,1.5)),t=performance.now()/1000,sw=Math.pow(k,1.15),bl=Math.min(k,1.2);
+     c.style.filter='blur('+(bl*.85).toFixed(2)+'px) saturate('+(1+k*.25).toFixed(2)+') hue-rotate('+(Math.sin(t*.7)*k*8).toFixed(1)+'deg)';
+     for(const id of ['brake','gas','report','hm','secret','inv'])$(id).style.filter='blur('+(bl*.8).toFixed(2)+'px)';
+     {const W_=c.clientWidth||400,H_=c.clientHeight||300,th=Math.sin(t*1.1)*sw*2.6,tx=Math.sin(t*1.7)*sw*5,ty=Math.cos(t*1.3)*sw*3,sk=Math.sin(t*.9)*sw*1.5,sx=1+Math.sin(t*1.5)*sw*.025,sy=1+Math.cos(t*1.2)*sw*.02,rad=Math.abs(th)*Math.PI/180,tsk=Math.abs(Math.tan(sk*Math.PI/180));
+      const cover=(Math.cos(rad)+Math.max(W_/H_,H_/W_)*Math.sin(rad)+2*(Math.abs(tx)/W_+Math.abs(ty)/H_)+H_*tsk/W_+.025)/Math.min(sx,sy),base='rotate('+th.toFixed(2)+'deg) translate('+tx.toFixed(1)+'px,'+ty.toFixed(1)+'px) skewX('+sk.toFixed(2)+'deg) scale(';
+      window.drunkD=base+sx.toFixed(3)+','+sy.toFixed(3)+')';c.style.transform=base+(sx*cover).toFixed(3)+','+(sy*cover).toFixed(3)+')';}
+     if(lever.gas&amp;&amp;Math.random()<dt*2)setLever('gas',lever.gas+(Math.random()-.5)*.22*Math.min(1,k));
      if(drunk===0)$('msg').textContent='Отпустило. Больше так не делай: за рулём и в кабине это недопустимо.';
-   }else if(c.style.filter){c.style.filter='';c.style.transform='';for(const id of ['brake','gas','report','hm','secret'])$(id).style.filter='';}}
-  {const nx=STOPS[Math.min(LAST,station)],pn=$('pn'),t='→ '+nx[0].replace(' (Ленинградский)',''),k=Math.max(0,Math.round((target-pos)/1000*10)/10)+' км';
+   }else if(c.style.filter||window.drunkD){window.drunkD='';c.style.filter='';c.style.transform='';for(const id of ['brake','gas','report','hm','secret','inv'])$(id).style.filter='';}}
+  {const nx=STOPS[nsIdx()],pn=$('pn'),t='→ '+nx[0].replace(' (Ленинградский)',''),k=Math.max(0,Math.round(distStop()/1000*10)/10)+' км';
    if(pn.textContent!==t)pn.textContent=t;if($('pk').textContent!==k)$('pk').textContent=k;$('pf').style.width=Math.min(100,Math.max(0,pos/target*100))+'%';}
   if(!$('call').hidden){callT+=dt;if(callT>25)callAnswer('ignore');}
   
@@ -1596,7 +1638,9 @@ function sideCab(dir){
 }
 function dash(){
   const ch_=$('cabin').clientHeight,dx=view==='cab'&amp;&amp;(look||lookY)?'translate('+(-look*$('cabin').clientWidth/640)+'px,'+(-lookY*ch_).toFixed(1)+'px)':'';
-  for(const id of ['brake','gas','report'])if($(id).style.transform!==dx)$(id).style.transform=dx;
+  const D_=window.drunkD||'',cwD=$('cabin').clientWidth;
+  for(const id of ['brake','gas','report']){const e=$(id);e.style.transform=D_?D_+' '+dx:dx;e.style.transformOrigin=D_?(cwD/2-e.offsetLeft)+'px '+(ch_/2-e.offsetTop)+'px':'';}
+  {const it=$('item');it.style.transform=D_;it.style.transformOrigin=D_?(cwD/2-it.offsetLeft)+'px '+(ch_/2-it.offsetTop)+'px':'';}
   const cw=$('cabin').clientWidth,lv=false,hv=view==='cab'&amp;&amp;hmOpen&amp;&amp;look>30&amp;&amp;lookY<.02;
   if($('left').style.display!==(lv?'block':'none'))$('left').style.display=lv?'block':'none';
   if(lv)$('left').style.transform='translateX('+((-640-look)*cw/640)+'px)';
@@ -1605,6 +1649,7 @@ function dash(){
   {const sv=view==='cab'&amp;&amp;look<-200&amp;&amp;lookY<.02;if($('secret').style.display!==(sv?'block':'none'))$('secret').style.display=sv?'block':'none';if(sv)$('secret').style.transform='translateX('+((-640-look)*cw/640)+'px)';}
   {const iv=view==='cab'&amp;&amp;lookY>.02;if($('inv').style.display!==(iv?'flex':'none')){$('inv').style.display=iv?'flex':'none';if(iv)invBuild();}if(iv)$('inv').style.transform='translateY('+((1-lookY)*ch_).toFixed(1)+'px)';}
   if(hv)$('hm').style.transform='translateX('+((640-look)*cw/640)+'px)';
+  for(const id of ['radio','secret','inv','hm']){const e=$(id);if(e.style.display==='none'){e.style.transformOrigin='';continue;}if(D_){e.style.transform=D_+' '+e.style.transform;e.style.transformOrigin=(cwD/2-e.offsetLeft)+'px '+(ch_/2-e.offsetTop)+'px';}else e.style.transformOrigin='';}
 }
 const QS=[['intr','Есть ли посторонние на составе?'],['salon','Салоны и двери в порядке?'],['mood','Как настроение пассажиров?']];
 const MOODS=['Охрана: пассажиры спокойны, дети рисуют пальцем на стекле.','Охрана: в третьем вагоне ругаются из-за места, разняли.','Охрана: все сидят, кто-то спит, кто-то в телефоне.','Охрана: просят не гнать на мостах, у людей кофе проливается.'];
@@ -1893,7 +1938,7 @@ function drawItem(dt,ov){
       c.fillStyle='#efe3c6';c.fillRect(-38,0,76,62);for(let i=0;i<120;i++){c.fillStyle='rgba(90,60,20,'+(.04+rnd(i+3)*.06)+')';c.fillRect(-38+rnd(i)*76,rnd(i+50)*62,1.3,1.3);}
       c.strokeStyle='#b88a2e';c.lineWidth=1.2;c.strokeRect(-34,4,68,54);
       // гроздь винограда
-      for(const [gx,gy] of [[-6,12],[0,12],[6,12],[-3,18],[3,18],[0,24]]){const gg=c.createRadialGradient(gx-1,gy-1,.5,gx,gy,4);gg.addColorStop(0,'#8a4aa0');gg.addColorStop(1,'#2a0d3a');c.fillStyle=gg;c.beginPath();c.arc(gx,gy,3.6,0,6.283);c.fill();}
+      for(const [gx,gy] of [[-6,10],[0,12],[6,12],[-3,18],[3,18],[0,24]]){const gg=c.createRadialGradient(gx-1,gy-1,.5,gx,gy,4);gg.addColorStop(0,'#8a4aa0');gg.addColorStop(1,'#2a0d3a');c.fillStyle=gg;c.beginPath();c.arc(gx,gy,3.6,0,6.283);c.fill();}
       c.fillStyle='#2f7a32';c.beginPath();c.ellipse(6,6,6,3,-.5,0,6.283);c.fill();
       c.fillStyle='#6a0f26';c.font='bold 10.5px serif';c.textAlign='center';c.fillText('САПЕРАВИ',0,42);c.font='7px sans-serif';c.fillStyle='#7a5a1a';c.fillText('ГРУЗИЯ · КРАСНОЕ',0,53);
     },['#4a0f22','#7a1c33'],1);
@@ -2054,7 +2099,7 @@ function drawItem(dt,ov){
 const PACK={water:5,wine:5,vodka:5,chips:3,smoke:20,hookah:15,kit:1};
 const UNIT={water:'глотков',wine:'глотков',vodka:'глотков',chips:'горсти',smoke:'сигарет',hookah:'затяжек',kit:'шт.'};
 const INV_INFO={kit:['','Аптечка','нашатырь: снимает «плывёт» и качку',0],water:['','Вода','глоток: +1, чуть трезвит',0],chips:['','Чипсы','горсть: +1',0],wine:['','Саперави','глоток: −4, плывёт. За работой нельзя',1],vodka:['','Малина Лёд','глоток: −6, плывёт. За работой нельзя',1],smoke:['','Сигареты','одна: −1, кружится. В кабине нельзя',1],hookah:['','Кальян','затяжка: −2, раскумар. В кабине нельзя',1]};
-const INV_USE={water:[['Глоток холодной воды: освежился.','Ещё глоток воды, стало легче.','Попил воды, голова яснее.'],1,-8],chips:[['Похрустел чипсами: настроение лучше.','Горсть чипсов, соль на пальцах.','Хрустишь за рулём, как в кино.'],1,0],wine:[['Глоток саперави за работой: −4. В голову ударило.','Ещё глоток вина: −4. Всё плывёт.','Вино в кабине: −4. Качает.'],-4,9],vodka:[['Глоток Малины Лёд за работой: −6. Обожгло.','Ещё глоток: −6. Кабина плывёт.','Водка в кабине: −6. Качает сильнее.'],-6,12],smoke:[['Закурил в кабине: −1. Дымом пахнет на весь состав.','Ещё одну сигарету: −1. Голова кружится.','Курить в кабине нельзя: −1.'],-1,3.5],hookah:[['Затяжка кальяна в кабине: −2. Раскумар.','Ещё затяжка: −2. Плывёт всё.','Дым столбом: −2. Заторчал.'],-2,6]};
+const INV_USE={water:[['Глоток холодной воды: освежился.','Ещё глоток воды, стало легче.','Попил воды, голова яснее.'],1,-8],chips:[['Похрустел чипсами: настроение лучше.','Горсть чипсов, соль на пальцах.','Хрустишь за рулём, как в кино.'],1,0],wine:[['Глоток саперави за работой: −4. В голову ударило.','Ещё глоток вина: −4. Всё плывёт.','Вино в кабине: −4. Качает.'],-4,10],vodka:[['Глоток Малины Лёд за работой: −6. Обожгло.','Ещё глоток: −6. Кабина плывёт.','Водка в кабине: −6. Качает сильнее.'],-6,14],smoke:[['Закурил в кабине: −1. Дымом пахнет на весь состав.','Ещё одну сигарету: −1. Голова кружится.','Курить в кабине нельзя: −1.'],-1,10],hookah:[['Затяжка кальяна в кабине: −2. Раскумар.','Ещё затяжка: −2. Плывёт всё.','Дым столбом: −2. Заторчал.'],-2,10]};
 function invSave(){try{localStorage.setItem('gys-inv2',JSON.stringify(inv));}catch(e){}}
 const ICO={};
 function itemIcon(id){
@@ -2093,7 +2138,7 @@ function useItem(id){
   if(id==='kit'){inv.kit--;invSave();drunk=0;$('msg').textContent='Аптечка: нашатырь, в голове прояснилось.';sfx('click');invRefresh();goalY=0;return;}
   const R=INV_USE[id];if(!R)return;
   inv[id]--;invSave();score=Math.max(0,score+R[1]);
-  if(R[2]>0){drunk=Math.min(50,drunk+R[2]);drunkMax=40;}else if(R[2]<0&amp;&amp;drunk>0)drunk=Math.max(0,drunk+R[2]);
+  if(R[2]>0){drunk=Math.min(150,drunk+R[2]);drunkMax=40;}else if(R[2]<0&amp;&amp;drunk>0)drunk=Math.max(0,drunk+R[2]);
   showItem(id,true);const M=R[0];$('msg').textContent=M[Math.floor(Math.random()*M.length)];invRefresh();goalY=0;
 }
 invRefresh();
@@ -2254,7 +2299,7 @@ function draw(){
   for(let i=CARS-1;i>=0;i--){
     const X=head-i*GAP;if(i){rr(X+CAR,198,10,80,2,'#2d3138');for(let k=1;k<5;k++)line('#6a717c',1,X+CAR+k*2,200,X+CAR+k*2,276);}
     if(i===CARS-1){x.save();x.translate(2*X+CAR,0);x.scale(-1,1);car(X,true,true);x.restore();}else car(X,i===0);
-    if(X>-CAR&amp;&amp;X<640){x.fillStyle='#111317';x.font='bold 11px sans-serif';x.textAlign='center';x.fillText('вагон '+(i+1),X+CAR/2,265);}
+    if(X>-CAR&amp;&amp;X<640){x.fillStyle='#111317';x.font='bold 11px sans-serif';x.textAlign='center';x.fillText('вагон '+(i+1),X+CAR/2,sapsan?277:265);}
   }
   pantograph(head-60);
   sign();
@@ -2265,7 +2310,6 @@ function draw(){
   }
   if(helper.out)uniform(NOSE+pan-120-Math.min(1,helper.t/4)*260,298,62);
   if(intruder)marks().forEach(n=>{
-    if(!seenCams.includes(n))return;
     const X=head-(n-1)*GAP+CAR/2,ok=found.indexOf(n),empty=n===fake&amp;&amp;fakeSeen;
     if(ok>=0)portrait(X,146,ok%2,true);
     else{circ(X,146,empty?20:24+Math.sin(performance.now()/180)*2,empty?'#6f7682':'#d8231b');text(empty?'✕':'?',X,156,28,'#fff');if(empty)text('пусто',X,180,11,'#fff');}
@@ -2277,7 +2321,33 @@ function draw(){
   weatherFx(0,0,640,360);
   poly('#343a46',0,360,640,360,640,500,0,500);line('#8a919e',3,0,361,640,361);
   hud();arrest();
-  rr(180,336,280,18,9,'#0b0d12cc');x.fillStyle='#fff';x.font='12px sans-serif';x.textAlign='center';x.fillText(intruder&amp;&amp;!reported&amp;&amp;!done?'человек снаружи: можно сообщить ТБ':'веди пальцем вправо: до хвоста состава',320,349);
+  rr(180,336,280,18,9,'#0b0d12cc');x.fillStyle='#fff';x.font='12px sans-serif';x.textAlign='center';x.fillText(intruder&amp;&amp;!reported&amp;&amp;!done?(found.length?'человек снаружи: сообщи ТБ рацией в кабине':'на составе кто-то есть? тапни по вагону'):'веди пальцем вправо: до хвоста состава',320,349);
+}
+
+function toast(a,b){const t=$('toast');t.innerHTML='<b>'+a+'</b><span>'+(b||'')+'</span>';t.style.display='block';t.classList.remove('go');void t.offsetWidth;t.classList.add('go');clearTimeout(toast.k);toast.k=setTimeout(()=>{t.style.display='none';},4600);}
+
+function legMsg(){const nm=STOPS[station][0],km=STOPS[station][1]-STOPS[station-1][1];
+  if(isStop(station))return 'Следующая: '+nm+' ('+km+' км). Встань носом ровно у знака «СТОП».';
+  return 'Следующая: '+nm+' ('+km+' км), проследуем без остановки. Ближайшая остановка: '+STOPS[nsIdx()][0]+'.';}
+function nextLeg(){
+  const nm=STOPS[station][0];
+  prevStop=target-pos;prevName=nm;base+=pos;accT+=target;pos=0;station++;target=legLen(station);mark();
+  if(!intruder&amp;&amp;when===null&amp;&amp;station-lastZ>=3&amp;&amp;Math.random()<.3)when=.12+Math.random()*.5;
+  if(!intruder&amp;&amp;when2===null&amp;&amp;when!==null&amp;&amp;Math.random()<.25)when2=Math.min(.9,when+.25);
+  $('msg').textContent='Проследовали «'+nm+'» без остановки. '+legMsg();
+}
+function plan_stop(){
+  if(!sapsan||isStop(station))return '';
+  let i=station;if(target-pos<speed*speed/8+250&amp;&amp;i<LAST)i++;stopAt=i;
+  return ' Внеплановая остановка: «'+STOPS[i][0]+'». Тормози заранее.';
+}
+function skipPlatform(){
+  const nm=STOPS[station][0].replace(' (Ленинградский)','');
+  if(station>=LAST){done=true;station++;$('msg').textContent='Платформа «'+nm+'» пропущена.'+ending();mark();summary();save();toast('ПЛАТФОРМА ПРОПУЩЕНА','«'+nm+'»');return;}
+  const g=lever.gas,b=lever.brake;station++;
+  reset();setLever('gas',g);setLever('brake',b);
+  $('msg').textContent='Платформа «'+nm+'» пропущена: поезд идёт дальше, ТБ никого не встречает. '+$('msg').textContent;
+  toast('ПЛАТФОРМА ПРОПУЩЕНА','«'+nm+'»: едем дальше, ТБ не встречает');
 }
 function frame(now){
   const dt=Math.min((now-last)/1000||0,.05);last=now;
@@ -2299,7 +2369,7 @@ function frame(now){
       }
       speed=Math.max(0,Math.min(VMAX()/3.6,v));pos+=speed*dt;}
     if(!ev&amp;&amp;speed===0&amp;&amp;pos>20&amp;&amp;!keys.gas&amp;&amp;Math.abs(target-pos)<40)finish();
-    else if(pos>target+40){done=true;station++;$('msg').textContent='Проскочил станцию. Тормози раньше.'+verdict()+ending();mark();if(station>LAST)summary();save();}
+    else if(pos>target+40){if(sapsan&amp;&amp;!isStop(station))nextLeg();else skipPlatform();}
   }
   rules(dt);soundStep();draw();requestAnimationFrame(frame);
 }
@@ -2308,16 +2378,19 @@ let sure=0;
 function trainLabel(){$('train').textContent='Режим стажёра: '+(trainee?'вкл':'выкл');}
 $('train').onclick=()=>{trainee=!trainee;try{localStorage.setItem('gys-trainee',trainee?'1':'0');}catch(e){}trainLabel();};trainLabel();
 $('radio').onclick=e=>{if(e.target.id==='rOff'){if(radio.on)radioOff();return;}radioSet();};
-$('secret').onclick=()=>{
-  sapsan=!sapsan;try{localStorage.setItem('gys-sapsan',sapsan?'1':'0');}catch(e){}
-  setLever('gas',lever.gas);chime(sapsan?[440,660,880,1100]:[880,660,440]);
-  $('msg').textContent=sapsan?'Секретный режим: Ласточка стала Сапсаном. Максимальная скорость 350 км/ч!':'Обратно в Ласточку: максимум 160 км/ч.';
-};
+function setMode(sap){
+  save();sapsan=sap;try{localStorage.setItem('gys-sapsan',sap?'1':'0');}catch(e){}
+  applyRoute(sap);station=1;score=0;tally=0;stats=blank();lastZ=1;lessons=new Set();load();
+  speed=0;pos=undefined;target=0;done=false;helper.out=false;helper.tail=null;stopAt=-1;accT=0;
+  setLever('gas',0);setLever('brake',0);reset();
+  $('msg').textContent=(sap?'Секретный режим: Сапсан, Москва — Санкт-Петербург, до 350 км/ч! Плановые остановки только на красных станциях, на остальных встаём только из-за зацеперов. ':'Обратно в Ласточку: Москва — Тверь, максимум 160 км/ч. ')+$('msg').textContent;
+}
+$('secret').onclick=()=>{chime(!sapsan?[440,660,880,1100]:[880,660,440]);setMode(!sapsan);};
 $('fresh').onclick=()=>{
   if(Date.now()-sure>4000){sure=Date.now();$('fresh').textContent='Точно? Жми ещё раз';setTimeout(()=>$('fresh').textContent='Новый рейс',4000);return;}
   sure=0;$('fresh').textContent='Новый рейс';station=LAST+1;done=true;helper.out=false;reset();save();
 };
-setLever('gas',0);setLever('brake',0);load();reset();requestAnimationFrame(frame);
+applyRoute(sapsan);setLever('gas',0);setLever('brake',0);load();reset();requestAnimationFrame(frame);
 </script>
 </body>
 </html>
