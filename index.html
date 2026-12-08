@@ -864,12 +864,51 @@ function sign(){
   }
 }
 function wheels(X){
-  rr(X-30,282,60,12,3,'#25282e');
-  for(const w of [X-18,X+18]){
-    x.fillStyle='#17191d';x.beginPath();x.arc(w,296,11,0,6.283);x.fill();
-    x.strokeStyle='#8c929c';x.lineWidth=2;x.beginPath();x.arc(w,296,6,0,6.283);x.stroke();
-    const t=pos*K/11;line('#c6ccd4',1.5,w-Math.cos(t)*6,296-Math.sin(t)*6,w+Math.cos(t)*6,296+Math.sin(t)*6);
+  const R=11.5,cy=295.5,fast=speed>28,vfast=speed>85,ang=(base+pos)*K/R;
+  // тень под тележкой и боковины рамы
+  x.fillStyle='#00000030';x.beginPath();x.ellipse(X,308,36,2.6,0,0,6.283);x.fill();
+  rr(X-33,283,66,7,3,'#1b1e23');rr(X-33,283,66,2,1,'#444a54');
+  poly('#2a2e35',X-31,289,X+31,289,X+25,297,X-25,297);
+  line('#4a505a',1,X-30,289.5,X+30,289.5);
+  // тяговый двигатель и редуктор между колёсами
+  rr(X-10,290,20,12,3.5,'#3a3f48');rr(X-10,290,20,3,1.5,'#5a616c');
+  for(let i=0;i<4;i++)line('#2a2e35',1,X-7+i*4.6,294,X-7+i*4.6,301);
+  circ(X-10,299,2.4,'#22252b');circ(X+10,299,2.4,'#22252b');
+  // тормозные цилиндры и тяги
+  rr(X-5,284,10,5,2,'#6a717c');line('#8a919b',1,X-5,286.5,X+5,286.5);
+  // пружины первичной подвески над буксами
+  for(const dx of [-18,18]){
+    x.strokeStyle='#d7dce3';x.lineWidth=1.4;x.beginPath();x.moveTo(X+dx-3.5,285);
+    for(let i=0;i<4;i++){x.lineTo(X+dx+(i%2?-3.5:3.5),285+i*2.2+1.1);}
+    x.lineTo(X+dx,292.5);x.stroke();
+    line('#e9d34a',1.6,X+dx+5,285,X+dx+5,292);
   }
+  // колёса
+  for(const w of [X-18,X+18]){
+    circ(w,cy,R+.7,'#08090b');
+    x.strokeStyle='#868d98';x.lineWidth=1.4;x.beginPath();x.arc(w,cy,R-.5,0,6.283);x.stroke();
+    circ(w,cy,R-1.7,'#2d3138');
+    x.strokeStyle='#3a3f47';x.lineWidth=.8;x.beginPath();x.arc(w,cy,R-3,0,6.283);x.stroke();
+    // тормозной диск
+    x.strokeStyle='#5d646f';x.lineWidth=2.8;x.beginPath();x.arc(w,cy,6.7,0,6.283);x.stroke();
+    if(!fast){
+      for(let i=0;i<10;i++){const a=ang+i*.6283;circ(w+Math.cos(a)*6.7,cy+Math.sin(a)*6.7,.7,'#14161a');}
+      for(let i=0;i<5;i++){const a=ang+i*1.2566+.3;x.fillStyle='#1b1e23';x.beginPath();x.ellipse(w+Math.cos(a)*8.8,cy+Math.sin(a)*8.8,.9,1.8,a+1.57,0,6.283);x.fill();}
+      circ(w,cy,3.6,'#aeb4be');
+      for(let i=0;i<5;i++){const a=ang*1+i*1.2566;circ(w+Math.cos(a)*2.2,cy+Math.sin(a)*2.2,.55,'#3a3f47');}
+      line('#e4e8ee',1.3,w+Math.cos(ang)*4,cy+Math.sin(ang)*4,w+Math.cos(ang)*(R-3),cy+Math.sin(ang)*(R-3));
+    }else{
+      x.globalAlpha=vfast?.75:.5;
+      for(let i=0;i<3;i++){const a=ang*.2+i*1.0472;line('#b9bfc9',2.2,w+Math.cos(a)*3,cy+Math.sin(a)*3,w-Math.cos(a)*(R-3),cy-Math.sin(a)*(R-3));}
+      x.globalAlpha=1;circ(w,cy,3.6,'#aeb4be');
+    }
+    // букса с жёлтым колпаком
+    rr(w-3.5,cy-3.5,7,7,2,'#454a53');circ(w,cy,1.5,'#e9d34a');
+    // колодка
+    rr(w+R-3,cy-6,3,12,1.5,'#2a2d33');
+  }
+  // блик контакта колёс с рельсом
+  line('#ffffff40',1,X-28,307.2,X+28,307.2);
 }
 function windowGlass(X,Y,w,h){rr(X,Y,w,h,4,'#10161d');poly('#ffffff22',X+4,Y+2,X+w*.45,Y+2,X+w*.2,Y+h-2,X+4,Y+h-2);}
 function door(X){
@@ -884,62 +923,132 @@ function roof(X,end){
 
 // зацепер на составе: на крыше или в стыке между вагонами
 let zplace={};
-const zpl=n=>zplace[n]||(zplace[n]=n===1?'roof':Math.random()<.5?'roof':'gap');
+const zpl=n=>zplace[n]||(zplace[n]=(()=>{
+  const r=Math.random(),pk=a=>a[Math.floor(Math.random()*a.length)];
+  const k=n===1?'roof':r<.4?'roof':r<.75?'gap':'top';
+  const p=k==='gap'?pk(['gbrace','gstand','ghang','gcrouch']):k==='top'?pk(['tdangle','tcurl','rsit','rrec']):pk(['rsit','rlie','rrec']);
+  return {k,p,f:Math.random()<.7?1:-1,j:k==='roof'?Math.round((Math.random()-.5)*80):0};
+})());
+// позы зацеперов: H бедро, a наклон корпуса, K колено, F стопа, hA/hB кисти, ring кольцо [dx,dy,r]
+const ZP={
+ rsit:{H:[0,-4],a:-.08,K:[13,-13],F:[23,-3],hA:[-12,-3],hB:[13,-12],ring:[2,-20,27]},
+ rlie:{H:[4,-9],a:-1.5708,K:[17,-18],F:[28,-8],hA:[-16,-13],hB:[-36,-17],ring:[-8,-12,36]},
+ rrec:{H:[0,-4],a:-.4,K:[14,-8],F:[26,-3],hA:[-10,-2],hB:[-4,-1],ring:[4,-20,28]},
+ gsit:{H:[-2,-4],a:0,K:[9,-6],F:[12,5],hA:[-11,-8],hB:[10,-9],ring:[0,-22,27]},
+ gbrace:{H:[-4,-5],a:-.32,K:[6,-16],F:[10,-6],hA:[-10,-18],hB:[6,-17],ring:[0,-24,27]},
+ tdangle:{H:[0,-4],a:-.05,K:[9,-3],F:[10,11],hA:[-9,-2],hB:[8,-1],ring:[2,-18,27]},
+ tcurl:{H:[0,-4],a:.15,K:[10,-15],F:[5,-2],hA:[11,-16],hB:[8,-21],ring:[3,-22,27]},
+ tbelly:{H:[4,-8],a:-1.5708,K:[17,-9],F:[25,-17],hA:[-30,-7],hB:[-25,-5],ring:[-8,-14,36]},
+ ghang:{H:[0,-24],a:0,K:[3,-14],F:[-1,-5],hA:[-6,-60],hB:[6,-60],ring:[0,-40,28]},
+ gcrouch:{H:[0,-9],a:.35,K:[9,-18],F:[3,-1],hA:[9,-20],hB:[12,-16],ring:[3,-22,27]},
+ gstand:{H:[0,-27],a:0,K:[0,-14],F:[1,-2],hA:[-11,-40],hB:[11,-40],ring:[0,-40,28]}
+};
 // межвагонье Сапсана: чёрная гофра-«гармошка» и дугой провисшие шланги внизу
 function gapS(X,w){
-  rr(X-3,190,w+6,96,10,'#101319');
+  // низкая гофра: начинается на уровне красных отметок, выше межвагонье открыто
+  const T=212;
+  rr(X-2,T,w+4,286-T,7,'#101319');
   const g=x.createLinearGradient(X,0,X+w,0);g.addColorStop(0,'#1b1f27');g.addColorStop(.5,'#0a0c10');g.addColorStop(1,'#1b1f27');
-  x.fillStyle=g;x.fillRect(X,196,w,84);
-  for(let k=3;k<w-1;k+=4)line('#2b313b',1.4,X+k,198,X+k,278);
-  x.fillStyle='#d9dee5';x.fillRect(X-3,186,w+6,5);
+  x.fillStyle=g;x.fillRect(X,T+4,w,276-T);
+  for(let k=3;k<w-1;k+=4)line('#2b313b',1.4,X+k,T+6,X+k,278);
+  rr(X-2,T-2,w+4,5,2.5,'#3a404b');
   for(const [dy,c,t] of [[0,'#262b34',5],[7,'#3a404b',4],[-6,'#1d2128',4]]){
     x.strokeStyle=c;x.lineWidth=t;x.beginPath();x.moveTo(X-2,268+dy*.3);x.quadraticCurveTo(X+w/2,296+dy,X+w+2,268+dy*.3);x.stroke();
   }
 }
-function zaceper(cx,kind,ok,n){
+function zaceper(cx,z,ok,n){
   n=n||1;
+  const P=ZP[z.p],by=z.k==='gap'?281:z.k==='top'?212:181,lie=P.a<-1;
   const t=performance.now()/1000,sh=Math.sin(t*9+cx)*(speed>5?1.4:.4),fast=speed>25;
-  const HD='#17191d',SK='#caa184',bt=n%3,bag=(n*5+1)%4,plainShoe=(n*7)%3===0,chkBelt=n%3===1,bucket=n%2===0;
-  const PC=bt===1?'#4b5240':'#1a1c20';
-  const shoe=(sx,sy)=>{rr(sx-5,sy-3,12,5,2,'#15171b');if(plainShoe){rr(sx-5,sy+1,12,2.6,1,'#0a0b0d');}else{rr(sx-5,sy+1,12,2.6,1,'#f4f4f4');line('#f4f4f4',1.3,sx-2,sy-1.5,sx+3,sy-1.5);}};
-  // ноги: чёрные штаны / камуфляж / широкие шорты с белой строчкой
-  const leg=(a,b,c,d,e,f)=>{
-    line(PC,bt===2?9:8,a,b,c,d);
-    if(bt===1)for(const k of [.2,.5,.8])circ(a+(c-a)*k+(k*7%3-1),b+(d-b)*k+(k*5%3-1.2),2,'#1e2219');
-    if(bt===2){line('#e8e8e8',1,a+1,b+4.5,c+1,d+4.5);line(SK,4,c,d,e,f);line('#f4f4f4',4.4,c+(e-c)*.6,d+(f-d)*.6,e,f);}
-    else line(PC,8,c,d,e,f);
-    if(bt===1)for(const k of [.3,.7])circ(c+(e-c)*k,d+(f-d)*k,1.8,'#1e2219');
+  const SK='#caa184',SKD='#b08a70',bt=n%3,bag=(n*5+1)%4,plainShoe=(n*7)%3===0,chkBelt=n%3===1,bucket=n%2===0;
+  const PC=bt===1?'#4b5240':'#1a1c20',POL=bt===1?'#232a1b':'#07080a';
+  const [hx,hy]=P.H,cs=Math.cos(P.a),sn=Math.sin(P.a);
+  const W=(lx,ly)=>[hx+lx*cs-ly*sn,hy+lx*sn+ly*cs];
+  const ol=(c,w,x1,y1,x2,y2,o)=>{line(o,w+1.8,x1,y1,x2,y2);line(c,w,x1,y1,x2,y2);};
+  const shoe=(sx,sy)=>{
+    rr(sx-5.6,sy-3.6,13.2,6.6,2.6,'#050506');rr(sx-5,sy-3,12,5,2.2,'#17191d');
+    rr(sx+2.5,sy-2.6,4.6,4,2,'#22252b');
+    for(let i=0;i<3;i++)line('#e9ecef',.9,sx-3+i*2.2,sy-3,sx-2.2+i*2.2,sy-1);
+    if(plainShoe){rr(sx-5,sy+1,12,2.6,1.2,'#0a0b0d');line('#2a2d34',.8,sx-4,sy+1.3,sx+6,sy+1.3);}
+    else{rr(sx-5,sy+1,12,2.6,1.2,'#f4f4f4');line('#f4f4f4',1.4,sx-2,sy-1.6,sx+3,sy-1.6);line('#c9ced6',.7,sx-4,sy+2.8,sx+6,sy+2.8);}
   };
-  let by,ry;
-  x.save();
-  if(kind==='roof'){by=181;x.translate(cx,by);ry=-20;}else{by=281;x.translate(cx,by);ry=-22;}
-  if(kind==='roof'&amp;&amp;fast)for(let i=0;i<3;i++)line('#ffffff88',1.5,-40-i*8,-14-i*5,-18-i*8,-14-i*5);
-  // рюкзак за спиной: клетка или чёрный
-  if(bag<2){
-    if(bag===0){rr(-17,-28+sh*.4,9,16,3,'#f2f2f2');for(let r=0;r<3;r++)for(let c=0;c<2;c++)if((r+c)%2===0)rr(-17+c*4.5,-28+sh*.4+r*5.4,4.5,5.4,0,'#111');}
-    else{rr(-17,-29+sh*.4,9,17,3.5,'#0c0d10');rr(-16,-21+sh*.4,6,5,1.5,'#23262c');}
+  const leg=(a,b,c,d,e,f)=>{
+    const th=bt===2?9:8;
+    ol(PC,th,a,b,c,d,POL);
+    if(bt===1){for(const [k,r] of [[.15,2.2],[.4,1.8],[.65,2.4],[.9,1.6]]){circ(a+(c-a)*k+(k*7%3-1),b+(d-b)*k+(k*5%3-1.2),r,'#2a3022');circ(a+(c-a)*k+2,b+(d-b)*k-2,r*.6,'#6a7258');}}
+    else line('#ffffff14',.8,a+(c-a)*.1,b+(d-b)*.1-2.6,c,d-2.6);
+    if(bt===2){line('#e8e8e8',1,a+1,b+4.5,c+1,d+4.5);ol(SK,4,c,d,e,f,'#8c6a55');line('#d8b196',.8,c+(e-c)*.2-1,d+(f-d)*.2-1,e-1,f-1);line('#ffffff',4.6,c+(e-c)*.62,d+(f-d)*.62,e,f);line('#d94f4f',1,c+(e-c)*.68,d+(f-d)*.68-2,c+(e-c)*.74,d+(f-d)*.74-2);}
+    else{ol(PC,8,c,d,e,f,POL);if(bt===1)for(const k of [.3,.7])circ(c+(e-c)*k,d+(f-d)*k,1.8,'#2a3022');line(bt===1?'#1c2116':'#0c0d10',9,c+(e-c)*.86,d+(f-d)*.86,e,f);}
+    circ(c,d,1,'#00000055');line('#00000040',1.2,c-2.5,d-3.2,c+2.5,d+3.2);
+  };
+  const arm=(S,h,i)=>{
+    ol('#1c1f25',4.5,S[0],S[1],h[0],h[1],'#06070a');
+    line('#30343c',.9,S[0]-.6,S[1]-1.4,h[0]-.6,h[1]-1.4);
+    const q=.82,cx2=S[0]+(h[0]-S[0])*q,cy2=S[1]+(h[1]-S[1])*q;line('#0b0c0f',5.6,cx2,cy2,h[0],h[1]);
+    circ(h[0],h[1],2.5,SK);circ(h[0]+.9,h[1]-1.6,1,SK);line('#a9826a',.6,h[0]-1.2,h[1]+.4,h[0]+.8,h[1]+1.6);
+  };
+  x.save();x.translate(cx,by);x.scale(1.2,1.2);
+  if(z.k==='gap'){x.shadowColor='rgba(190,215,255,.45)';x.shadowBlur=3;}
+  if(z.p!=='ghang'){x.fillStyle='rgba(0,0,0,.2)';x.beginPath();x.ellipse(P.H[0]+(lie?-4:6),1,lie?36:22,2.4,0,0,6.283);x.fill();}
+  if(z.k!=='gap'&amp;&amp;fast)for(let i=0;i<3;i++)line('#ffffff88',1.5,-44-i*8,-14-i*5,-20-i*8,-14-i*5);
+  x.scale(z.f,1);
+  // рюкзак
+  x.save();x.translate(hx,hy);x.rotate(P.a);
+  if(!lie&amp;&amp;bag<2){
+    if(bag===0){
+      x.save();x.beginPath();x.roundRect(-17,-24+sh*.4,9,16,4.5);x.clip();
+      x.fillStyle='#f2f2f2';x.fillRect(-17,-24+sh*.4,9,16);x.fillStyle='#111';
+      for(let r=0;r<3;r++)for(let c=0;c<2;c++)if((r+c)%2===0)x.fillRect(-17+c*4.5,-24+sh*.4+r*5.4,4.5,5.4);
+      x.restore();x.strokeStyle='#1b1d22';x.lineWidth=.9;x.beginPath();x.roundRect(-17,-24+sh*.4,9,16,4.5);x.stroke();
+      line('#0c0d10',1.2,-13,-24+sh*.4,-13,-27+sh*.4);
+    }else{rr(-17.4,-25.4+sh*.4,9.8,17.8,4.8,'#050506');rr(-17,-25+sh*.4,9,17,4.5,'#14161a');rr(-16,-17+sh*.4,6,5,2,'#23262c');line('#2d3037',.8,-15,-17+sh*.4,-11,-17+sh*.4);line('#0c0d10',1.4,-13,-25+sh*.4,-13,-28+sh*.4);}
+    line('#0c0d10',2,-9,-24+sh*.4,-4,-22+sh*.4);
   }
-  if(kind==='roof'){leg(0,-4,13,-13,23,-3);shoe(24,0);}
-  else{leg(-2,-4,9,-6,12,5);shoe(13,8);}
-  // худи
-  rr(-9,-31+sh*.4,18,27,6,HD);rr(-8,-36+sh*.4,12,7,3.5,HD);
-  if(chkBelt){rr(-9,-10,18,2.6,0,'#fff');for(let k=0;k<6;k++)if(k%2)rr(-9+k*3,-10,3,2.6,0,'#111');}else{rr(-9,-10,18,2.6,0,'#0b0c0e');rr(-2,-10.3,4,3.2,.6,'#9aa0a8');rr(-1,-9.5,2,1.6,.3,'#0b0c0e');}
-  line('#d9dde3',1,-1,-26,-1,-18);line('#d9dde3',1,3,-26,3,-19);
-  line(HD,4.5,-5,-25,-12,-4);circ(-12,-3,2.5,SK);
-  line(HD,4.5,5,-25,kind==='roof'?13:10,kind==='roof'?-12:-9);circ(kind==='roof'?14:10,kind==='roof'?-11:-8,2.5,SK);
-  // сумка-мессенджер с принтом глаз через плечо
-  if(bag===2){
-    line('#0c0d10',2,-6,-29+sh*.4,8,-12);
-    rr(2,-19,13,11,2,'#23262c');rr(2,-19,13,5,2,'#2d3038');
-    for(const [ex,ey] of [[5,-12],[11,-16],[8,-10.5]]){x.fillStyle='#f2f2f2';x.beginPath();x.ellipse(ex,ey,2.2,1.4,0,0,6.283);x.fill();circ(ex,ey,.8,'#111');}
-  }
-  // голова: панама или кепка
-  circ(1,-38+sh*.4,5.4,SK);
-  if(bucket){rr(-4.5,-46+sh*.4,12,7,4,'#101114');x.fillStyle='#101114';x.beginPath();x.ellipse(2,-39.5+sh*.4,10.5,2.4,0,0,6.283);x.fill();line('#2a2d34',1.2,-4,-41.5+sh*.4,8,-41.5+sh*.4);}
-  else{rr(-4.5,-46+sh*.4,12,7.5,4,'#101114');rr(5,-41+sh*.4,8,2.6,1,'#101114');rr(3.6,-44+sh*.4,4.4,3.2,.6,'#e6e9ee');}
   x.restore();
-  x.strokeStyle=ok?'#2bd36f':'rgba(255,68,51,'+(.55+.4*Math.sin(t*6))+')';x.lineWidth=2;x.beginPath();x.arc(cx,by+ry,27,0,6.283);x.stroke();
-  text(ok?'✓':'!',cx,by+ry-35,18,ok?'#2bd36f':'#ff4433');
+  leg(hx,hy,P.K[0],P.K[1],P.F[0],P.F[1]);shoe(P.F[0]+1,P.F[1]+1);
+  // корпус
+  x.save();x.translate(hx,hy);x.rotate(P.a);
+  const tg=x.createLinearGradient(-9,0,9,0);tg.addColorStop(0,'#3a3e47');tg.addColorStop(.4,'#212329');tg.addColorStop(1,'#111216');
+  rr(-8,-33+sh*.4,12,8,4,'#0f1013');
+  rr(-9,-27+sh*.4,18,24,6,tg);
+  x.strokeStyle='#06070a';x.lineWidth=1;x.beginPath();x.roundRect(-9,-27+sh*.4,18,24,6);x.stroke();
+  line('#ffffff26',1,-8.4,-23,-8.6,-8);line('#ffffff1a',1,-7,-26.4,3,-26.6);
+  if(fast&amp;&amp;z.k!=='gap'){const fl=Math.sin(t*34)*2;poly('#15171b',-9,-5,-15-fl,-1+fl*.5,-9,-1);poly('#15171b',-8,-31,-14-fl,-28+fl*.4,-8,-27);}
+  line('#2d3139',.9,-3,-21,-5,-11);line('#2d3139',.9,4,-19,5,-10);line('#2d3139',.8,-7,-23,-3,-25);
+  rr(-6,-12,12,6,2.5,'#101216');x.strokeStyle='#050607';x.lineWidth=.8;x.beginPath();x.roundRect(-6,-12,12,6,2.5);x.stroke();
+  line('#050607',.8,-5,-11.5,-3,-6.5);line('#050607',.8,5,-11.5,3,-6.5);
+  rr(-9,-5,18,2.6,1,'#0f1013');for(let k=-8;k<9;k+=2)line('#1c1e23',.5,k,-5,k,-2.4);
+  // ремень под худи
+  if(chkBelt){rr(-9,-3,18,2.6,0,'#fff');for(let k=0;k<6;k++)if(k%2)rr(-9+k*3,-3,3,2.6,0,'#111');}else{rr(-9,-3,18,2.6,0,'#0b0c0e');rr(-2,-3.3,4,3.2,.6,'#9aa0a8');rr(-1,-2.5,2,1.6,.3,'#0b0c0e');}
+  // шнурки худи
+  line('#d9dde3',1,-1,-23,-1,-14);line('#d9dde3',1,3,-23,3,-15);circ(-1,-13.5,.9,'#8a8f98');circ(3,-14.5,.9,'#8a8f98');
+  if(bag===2){
+    line('#0c0d10',2,-6,-25+sh*.4,8,-8);line('#2d3037',.6,-5.4,-25.4+sh*.4,7.4,-8.4);
+    rr(1.6,-15.4,14,12,2.2,'#050506');rr(2,-15,13,11,2,'#23262c');rr(2,-15,13,5,2,'#2d3038');line('#0c0d10',1,8,-15,8,-12);
+    for(const [ex,ey] of [[5,-8],[11,-12],[8,-6.5]]){x.fillStyle='#f2f2f2';x.beginPath();x.ellipse(ex,ey,2.2,1.4,0,0,6.283);x.fill();circ(ex,ey,.8,'#111');}
+  }
+  // голова
+  rr(-2,-31+sh*.4,5,4,1,SKD);
+  circ(1,-34+sh*.4,5.4,SK);line('#ffffff30',.8,-2,-37+sh*.4,3,-38.6+sh*.4);
+  x.fillStyle='#00000018';x.beginPath();x.arc(1,-34+sh*.4,5.4,.2,2.6);x.fill();
+  circ(-2.6,-33.6+sh*.4,1.4,SKD);
+  circ(4.4,-34.6+sh*.4,.75,'#1a1410');line('#2a1d14',.9,3,-36.2+sh*.4,5.9,-35.9+sh*.4);
+  circ(6.7,-33+sh*.4,1.1,'#bd9576');line('#7a4a3a',.8,4,-30.8+sh*.4,5.8,-31+sh*.4);
+  if(bucket){
+    rr(-4.5,-42+sh*.4,12,7,4,'#101114');x.fillStyle='#0d0e11';x.beginPath();x.ellipse(2,-35.5+sh*.4,10.8,2.6,0,0,6.283);x.fill();
+    x.strokeStyle='#23262c';x.lineWidth=.7;x.beginPath();x.ellipse(2,-35.5+sh*.4,9.4,1.9,0,0,6.283);x.stroke();
+    line('#2a2d34',1.2,-4,-37.8+sh*.4,8,-37.8+sh*.4);circ(-4,-39+sh*.4,.7,'#6b7078');circ(8,-39+sh*.4,.7,'#6b7078');
+  }else{
+    rr(-4.5,-42+sh*.4,12,7.5,4,'#101114');line('#23262c',.8,1.5,-42+sh*.4,1.5,-35.5+sh*.4);line('#23262c',.8,-2,-41+sh*.4,-3,-36+sh*.4);circ(1.5,-42+sh*.4,.9,'#23262c');
+    rr(5,-37+sh*.4,8,2.6,1,'#0b0c0e');line('#2a2d34',.8,6,-37.2+sh*.4,12,-37.2+sh*.4);rr(3.6,-40+sh*.4,4.4,3.2,.6,'#e6e9ee');line('#222',.6,4.2,-38.4+sh*.4,7.4,-38.4+sh*.4);
+  }
+  x.restore();
+  // руки
+  [[-5,P.hA],[5,P.hB]].forEach(([lx,h],i)=>{const S=W(lx,-22);arm(S,h,i);});
+  x.restore();
+  const rx=cx+z.f*P.ring[0]*1.2,ry=by+P.ring[1]*1.2,R=P.ring[2]*1.2;
+  x.strokeStyle=ok?'#2bd36f':'rgba(255,68,51,'+(.55+.4*Math.sin(t*6))+')';x.lineWidth=2;x.beginPath();x.arc(rx,ry,R,0,6.283);x.stroke();
+  text(ok?'✓':'!',rx,ry-R-6,18,ok?'#2bd36f':'#ff4433');
 }
 function carS(X,head,tail){
   const R=head?X+CAR-62:X+CAR;
@@ -964,32 +1073,24 @@ function carS(X,head,tail){
   for(const wx of [X+44,head?X+CAR-60:X+CAR-44]){rr(wx-34,278,68,8,4,'#232830');}
   rr(X+80,286,50,8,2,'#3a3e45');rr(X+140,286,30,7,2,'#4b5058');
   wheels(X+44);wheels(head?X+CAR-60:X+CAR-44);
-  for(const wx of [X+44,head?X+CAR-60:X+CAR-44]){line('#6a717c',3,wx-30,291,wx+30,291);for(const dx of [-18,18])circ(wx+dx,298,3,'#e9d34a');}
   line('#3a3f47',2,X+10,181,R-30,181);for(let a=24;a<R-X-30;a+=44)rr(X+a,178,5,8,2,'#a5533a');
   if(head){
-    x.save();x.translate(R-30,0);x.scale(1.28,1);x.translate(-(R-30),0);
-    // обтекаемый нос как у Сапсана: белый конус, тёмный «колпак» кабины, оранжевый мазок, голубой низ
-    const nose=()=>{x.beginPath();x.moveTo(R-36,192);x.bezierCurveTo(R+6,192,R+44,208,R+60,238);x.bezierCurveTo(R+68,252,R+74,262,R+72,272);x.bezierCurveTo(R+70,282,R+58,285,R+46,285);x.lineTo(R-36,285);x.closePath();};
+    // нос Сапсана: плавный скат от крыши (чуть вдавлен), закруглённый низ кабины
+    x.save();x.translate(R-30,0);x.scale(1.18,1);x.translate(-(R-30),0);
+    const nose=()=>{x.beginPath();x.moveTo(R-36,192);x.bezierCurveTo(R-6,192,R+22,203,R+44,225);x.bezierCurveTo(R+58,239,R+69,252,R+69,265);x.bezierCurveTo(R+69,278,R+60,286,R+46,286);x.lineTo(R-36,286);x.closePath();};
     x.fillStyle=body;nose();x.fill();
     x.save();nose();x.clip();
-    // голубой низ носа
-    x.fillStyle=BL;x.beginPath();x.moveTo(R-40,268);x.bezierCurveTo(R+10,266,R+50,268,R+78,266);x.lineTo(R+90,290);x.lineTo(R-40,290);x.closePath();x.fill();
-    x.fillStyle='#a7bbe6';x.fillRect(R-40,268,130,2);
-    // оранжевый мазок от лобового стекла к носу
-    x.fillStyle=OR;x.beginPath();x.moveTo(R-26,250);x.bezierCurveTo(R+4,246,R+34,238,R+52,226);x.lineTo(R+68,232);x.bezierCurveTo(R+74,246,R+76,256,R+72,268);x.lineTo(R+30,266);x.bezierCurveTo(R+8,262,R-8,256,R-26,250);x.closePath();x.fill();
+    x.fillStyle=BL;x.beginPath();x.moveTo(R-60,267);x.lineTo(R+30,267);x.bezierCurveTo(R+58,266,R+70,268,R+76,274);x.lineTo(R+76,292);x.lineTo(R-60,292);x.closePath();x.fill();
+    x.fillStyle='#a7bbe6';x.fillRect(R-60,267,100,2);
+    x.fillStyle=OR;x.beginPath();x.moveTo(R-30,250);x.bezierCurveTo(R-2,247,R+30,240,R+52,232);x.lineTo(R+70,242);x.bezierCurveTo(R+74,252,R+74,260,R+70,266);x.lineTo(R+30,265);x.bezierCurveTo(R+6,262,R-10,256,R-30,250);x.closePath();x.fill();
+    x.fillStyle='#0b1219';x.beginPath();x.moveTo(R-40,205);x.lineTo(R-14,205);x.bezierCurveTo(R+12,206,R+32,218,R+48,236);x.lineTo(R+40,243);x.bezierCurveTo(R+24,230,R+6,226,R-14,226);x.lineTo(R-40,226);x.closePath();x.fill();
+    x.fillStyle='#bfd9ee';x.beginPath();x.moveTo(R+4,209);x.bezierCurveTo(R+22,211,R+34,220,R+42,230);x.lineTo(R+30,231);x.bezierCurveTo(R+22,224,R+12,219,R+2,217);x.closePath();x.fill();
     x.restore();
-    // тёмный колпак и лобовое стекло
-    x.fillStyle='#0b1219';x.beginPath();x.moveTo(R-14,197);x.bezierCurveTo(R+22,198,R+46,212,R+58,230);x.bezierCurveTo(R+44,234,R+30,236,R+14,232);x.bezierCurveTo(R+4,226,R-6,222,R-14,222);x.closePath();x.fill();
-    x.fillStyle='#bfd9ee';x.beginPath();x.moveTo(R+6,205);x.bezierCurveTo(R+26,208,R+42,218,R+50,228);x.lineTo(R+30,230);x.bezierCurveTo(R+22,222,R+12,216,R+2,213);x.closePath();x.fill();
-    x.fillStyle='#0b1219';x.beginPath();x.moveTo(R-38,210);x.lineTo(R-12,208);x.lineTo(R-12,226);x.lineTo(R-38,228);x.closePath();x.fill();
-    // фары-блоки и оранжевый «плуг»
-    rr(R+50,242,14,7,3,tail?'#ff6a55':'#e8edf3');rr(R+56,254,12,6,3,tail?'#ff3b2f':'#fff2b8');
-    rr(R+26,285,46,6,2,OR);rr(R+34,291,36,3,1.5,'#c93a1d');
-    const gl=x.createRadialGradient(R+62,252,1,R+62,252,20);gl.addColorStop(0,tail?'#ff4a3acc':'#fff6c4aa');gl.addColorStop(1,'#ffffff00');x.fillStyle=gl;x.fillRect(R+40,232,44,42);
-    const shade=x.createLinearGradient(0,196,0,284);shade.addColorStop(0,'#ffffff30');shade.addColorStop(.5,'#ffffff00');shade.addColorStop(1,'#00000030');
+    rr(R+47,245,13,6,3,tail?'#ff6a55':'#e8edf3');rr(R+52,256,12,6,3,tail?'#ff3b2f':'#fff2b8');
+    rr(R+28,283,44,7,3.5,OR);rr(R+34,289,34,3,1.5,'#c93a1d');
+    const gl=x.createRadialGradient(R+60,254,1,R+60,254,20);gl.addColorStop(0,tail?'#ff4a3acc':'#fff6c4aa');gl.addColorStop(1,'#ffffff00');x.fillStyle=gl;x.fillRect(R+38,234,44,42);
+    const shade=x.createLinearGradient(0,196,0,286);shade.addColorStop(0,'#ffffff30');shade.addColorStop(.5,'#ffffff00');shade.addColorStop(1,'#00000030');
     x.fillStyle=shade;nose();x.fill();
-    // вытянутый низ: голубая «юбка»-обтекатель, выступающая вперёд
-    x.fillStyle=BL;x.beginPath();x.moveTo(R+40,268);x.lineTo(R+74,271);x.quadraticCurveTo(R+82,280,R+70,286);x.lineTo(R+30,286);x.closePath();x.fill();x.fillStyle='#a7bbe6';x.fillRect(R+40,268,34,2);
     x.restore();
     if(!tail){rr(R-62,193,66,10,2,'#0b0d11');x.fillStyle='#ffb347';x.font='bold 8px sans-serif';x.textAlign='center';x.fillText(STOPS[LAST][0].toUpperCase().replace('САНКТ-ПЕТЕРБУРГ','С.-ПЕТЕРБУРГ'),R-29,201);}
   }
@@ -1555,7 +1656,7 @@ function arrest(){
 }
 const outfit=()=>({camo:Math.random()<.5,shorts:Math.random()<.4,panama:Math.random()<.5});
 // вид сбоку листается пальцем до хвоста
-const GAP=CAR+32,HOFF=()=>sapsan?34:0;let CARS=5,PANMAX=0;function setCars(){CARS=sapsan?7:5;PANMAX=(CARS-1)*GAP-(NOSE-CAR)+24+HOFF();}setCars();
+const GAP=CAR+32,HOFF=()=>sapsan?20:0;let CARS=5,PANMAX=0;function setCars(){CARS=sapsan?7:5;PANMAX=(CARS-1)*GAP-(NOSE-CAR)+24+HOFF();}setCars();
 let pan=0,drag=null;
 $('c').addEventListener('pointerdown',e=>{if(view!=='side')return;drag={x:e.clientX,pan};$('c').setPointerCapture(e.pointerId);});
 $('c').addEventListener('pointermove',e=>{if(drag)pan=Math.max(0,Math.min(PANMAX,drag.pan+(e.clientX-drag.x)*640/$('c').clientWidth*1.6));});
@@ -2376,8 +2477,8 @@ function draw(){
   }
   if(helper.out)uniform(NOSE+pan-120-Math.min(1,helper.t/4)*260,298,62);
   if(intruder)marks().forEach(n=>{
-    const X0=head-(n-1)*GAP,ok=found.indexOf(n)>=0,kind=zpl(n);
-    zaceper(kind==='gap'?X0+CAR+(GAP-CAR)/2:X0+CAR*.5,kind,ok,n);
+    const X0=head-(n-1)*GAP,ok=found.indexOf(n)>=0,z=zpl(n);
+    zaceper(z.k==='roof'?X0+CAR*.5+z.j:X0+CAR+(GAP-CAR)/2,z,ok,n);
   });
   for(let X=mod(-W()*K*1.5+pan*1.5,90)-90;X<660;X+=90){const m=mAt(X);if(urban(m)>.4||nearWater(m))continue;x.fillStyle='#3f5a2c';x.beginPath();x.ellipse(X,360,26,9+(speed>30?0:3),0,0,6.283);x.fill();}
   frontFence();
