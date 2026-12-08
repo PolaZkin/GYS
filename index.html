@@ -664,14 +664,14 @@ function alarm(){
   const cars=carList().sort(()=>Math.random()-.5),count=pickCount();
   spots=cars.slice(0,count);found=[...spots];fake=0;fakeSeen=false;harsh=fast=false;since_=0;
   seenCams=carList();camShow=null;crit=false;volt='on';announced=false;alarmAt=time;tbOpen=false;stats.signals++;
-  found=[];zplace={};$('report').disabled=true;$('report').classList.remove('alarm');
+  found=[];zplace={};actors=[];lingering=[];$('report').disabled=true;$('report').classList.remove('alarm');
 }
 function wave(){
   when2=null;if(!intruder||done)return;
-  const free=carList().filter(n=>!spots.includes(n)).sort(()=>Math.random()-.5),add=free.slice(0,1+Math.floor(Math.random()*2));
+  const free=carList().filter(n=>!spots.includes(n)&amp;&amp;!lingering.some(l=>l.n===n)).sort(()=>Math.random()-.5),add=free.slice(0,1+Math.floor(Math.random()*2));
   if(!add.length)return;
   stats.signals++;alarmAt=time;
-  if(reported){handled+=spots.length;spots=add;reported=false;found=[];$('report').innerHTML='РАЦИЯ<br>СООБЩИТЬ ТБ';$('report').disabled=true;$('report').classList.remove('alarm');}
+  if(reported){for(const a of actors)snapActor(a);lingering=lingering.concat(actors.filter(a=>!a.fake));actors=[];handled+=spots.length;spots=add;reported=false;found=[];$('report').innerHTML='РАЦИЯ<br>СООБЩИТЬ ТБ';$('report').disabled=true;$('report').classList.remove('alarm');}
   else spots=spots.concat(add);
   seenCams=carList();
 }
@@ -941,6 +941,7 @@ const ZP={
  tbelly:{H:[4,-8],a:-1.5708,K:[17,-9],F:[25,-17],hA:[-30,-7],hB:[-25,-5],ring:[-8,-14,36]},
  ghang:{H:[0,-24],a:0,K:[3,-14],F:[-1,-5],hA:[-6,-60],hB:[6,-60],ring:[0,-40,28]},
  gcrouch:{H:[0,-9],a:.35,K:[9,-18],F:[3,-1],hA:[9,-20],hB:[12,-16],ring:[3,-22,27]},
+ hup:{H:[0,-27],a:0,K:[0,-14],F:[1,-2],hA:[-10,-54],hB:[10,-54],ring:[0,-34,26]},
  gstand:{H:[0,-27],a:0,K:[0,-14],F:[1,-2],hA:[-11,-40],hB:[11,-40],ring:[0,-40,28]}
 };
 // межвагонье Сапсана: чёрная гофра-«гармошка» и дугой провисшие шланги внизу
@@ -956,9 +957,142 @@ function gapS(X,w){
     x.strokeStyle=c;x.lineWidth=t;x.beginPath();x.moveTo(X-2,268+dy*.3);x.quadraticCurveTo(X+w/2,296+dy,X+w+2,268+dy*.3);x.stroke();
   }
 }
-function zaceper(cx,z,ok,n){
-  n=n||1;
-  const P=ZP[z.p],by=z.k==='gap'?281:z.k==='top'?212:181,lie=P.a<-1;
+// ===== зацеперы ходят по составу =====
+let actors=[],lingering=[];
+const ZLEV={roof:181,top:212,gap:281,nose:213};
+const zr=(a,b)=>a+Math.random()*(b-a),zpick=a=>a[Math.floor(Math.random()*a.length)];
+const zlerp=(a,b,u)=>a+(b-a)*u,zease=u=>u<=0?0:u>=1?1:u*u*(3-2*u);
+const zl2=(A,B,u)=>[zlerp(A[0],B[0],u),zlerp(A[1],B[1],u)];
+const carAt=xo=>Math.max(1,Math.min(CARS,1+Math.ceil(-xo/GAP)));
+const spotX=(k,n)=>k==='roof'?-(n-1)*GAP+CAR*.5:k==='nose'?188+(sapsan?33:14):-(n-1)*GAP+CAR+(GAP-CAR)/2;
+const edgeRear=m=>-(m-1)*GAP+CAR-8,edgeFront=m=>-(m-1)*GAP+GAP+8;
+function lerpPose(A,B,u){
+  const o={a:zlerp(A.a,B.a,u),ring:[zlerp(A.ring[0],B.ring[0],u),zlerp(A.ring[1],B.ring[1],u),zlerp(A.ring[2],B.ring[2],u)]};
+  for(const k of ['H','K','F','hA','hB'])o[k]=zl2(A[k],B[k],u);
+  if(A.K2||B.K2){o.K2=zl2(A.K2||A.K,B.K2||B.K,u);o.F2=zl2(A.F2||A.F,B.F2||B.F,u);}
+  return o;
+}
+function runPose(ph){
+  const hx=0,hy=-13-Math.abs(Math.sin(ph))*2.5,l1=9,l2=9,a=.32,cs=Math.cos(a),sn=Math.sin(a);
+  const leg=p=>{const t1=.95*Math.sin(p),t2=t1-(.55+.55*Math.cos(p)),k=[hx+l1*Math.sin(t1),hy+l1*Math.cos(t1)];return [k,[k[0]+l2*Math.sin(t2),k[1]+l2*Math.cos(t2)]];};
+  const [K,F]=leg(ph),[K2,F2]=leg(ph+Math.PI),S=[hx+22*sn,hy-22*cs];
+  const arm=p=>[S[0]+10*Math.sin(p)+2,S[1]+8-Math.abs(Math.cos(p))*3];
+  return {H:[hx,hy],a,K,F,K2,F2,hA:arm(ph+Math.PI),hB:arm(ph),ring:[0,-26,27]};
+}
+const clonePose=P=>lerpPose(P,P,0);
+// поверхность носа (Сапсан: скат с масштабом 1.18 вокруг R-30), чтобы сидели на кузове, а не в воздухе
+let noseTab=null;
+function noseSurf(xo){
+  if(!sapsan)return xo<=152?192:192+Math.min(26,(xo-152)*.5);
+  if(!noseTab){
+    noseTab=[];const bz=(p0,p1,p2,p3,t)=>{const u=1-t;return [u*u*u*p0[0]+3*u*u*t*p1[0]+3*u*t*t*p2[0]+t*t*t*p3[0],u*u*u*p0[1]+3*u*u*t*p1[1]+3*u*t*t*p2[1]+t*t*t*p3[1]];};
+    const segs=[[[152,192],[182,192],[210,203],[232,225]],[[232,225],[246,239],[257,252],[257,265]]];
+    for(const sg of segs)for(let i=0;i<=40;i++){const q=bz(sg[0],sg[1],sg[2],sg[3],i/40);noseTab.push([158+(q[0]-158)*1.18,q[1]]);}
+  }
+  if(xo<=noseTab[0][0])return 192;
+  for(let i=1;i<noseTab.length;i++)if(noseTab[i][0]>=xo){const a=noseTab[i-1],b=noseTab[i],u=(xo-a[0])/Math.max(.001,b[0]-a[0]);return a[1]+(b[1]-a[1])*u;}
+  return noseTab[noseTab.length-1][1];
+}
+// высота опоры для бегущего по крыше: оборудование на 181, к носу плавно спускается на кузов
+function roofY(xo){const sm=u=>{u=Math.max(0,Math.min(1,u));return u*u*(3-2*u);};return 181+11*sm((xo-130)/22)+(xo>152?noseSurf(xo)-192:0);}
+const noseSeatY=()=>noseSurf(spotX('nose'))+1;
+const noseTilt=()=>{const x0=spotX('nose');return Math.atan2(noseSurf(x0+10)-noseSurf(x0-10),20);};
+function makeActor(n){
+  const z=zpl(n),k=z.k,P=clonePose(ZP[z.p]);
+  return {id:n,n,k,f:z.f,xo:spotX(k,n)+(k==='roof'?z.j:0),yo:ZLEV[k],pose:P,tilt:0,nu:0,ph:0,cur:null,steps:[],wait:zr(1.2,3.5),rsv:0,fake:n===fake};
+}
+function startStep(a,st){
+  a.cur=st;a.t=0;
+  if(st.type==='run'){a.from={xo:a.xo};a.dur=Math.max(.45,Math.abs(st.xo-a.xo)/115);a.f=st.xo>=a.xo?1:-1;}
+  else{a.from={pose:a.pose,xo:a.xo,yo:a.yo,tilt:a.tilt,nu:a.nu};a.dur=st.dur||.5;
+    if(st.xo!==undefined&amp;&amp;Math.abs(st.xo-a.xo)>6)a.f=st.xo>=a.xo?1:-1;
+    if(st.face)a.f=st.face;}
+}
+function planActor(a){
+  const m=a.n,free=q=>q>=1&amp;&amp;q<=CARS&amp;&amp;!actors.concat(lingering).some(b=>b!==a&amp;&amp;(b.n===q||b.rsv===q)),opts=[];
+  const rp=()=>zpick(['rsit','rlie','rrec']),tp=()=>zpick(['tdangle','tcurl']),gp=()=>zpick(['gbrace','gstand','ghang','gcrouch']);
+  const tr=(pose,o)=>Object.assign({type:'tr',pose:ZP[pose],dur:.6},o);
+  const settle=()=>({type:'tr',pose:ZP[rp()],dur:.5});
+  if(a.k==='roof'){
+    opts.push([3,()=>[{type:'run',xo:spotX('roof',m)+zr(-75,75)},settle()]]);
+    if(free(m-1))opts.push([2,()=>{a.rsv=m-1;return [{type:'run',xo:spotX('roof',m-1)+zr(-60,60),jump:1},settle()];}]);
+    if(free(m+1))opts.push([2,()=>{a.rsv=m+1;return [{type:'run',xo:spotX('roof',m+1)+zr(-60,60),jump:1},settle()];}]);
+    if(m>=2)opts.push([1.5,()=>[{type:'run',xo:edgeRear(m)},tr(tp(),{xo:spotX('top',m),yo:ZLEV.top,dur:.8,after:()=>{a.k='top';}})]]);
+    if(free(m+1))opts.push([1.5,()=>{a.rsv=m+1;return [{type:'run',xo:edgeFront(m+1)},tr(tp(),{xo:spotX('top',m+1),yo:ZLEV.top,dur:.8,after:()=>{a.k='top';}})];}]);
+    if(m===1&amp;&amp;!actors.some(b=>b!==a&amp;&amp;(b.k==='nose'||b.goNose)))opts.push([2.2,()=>{a.goNose=1;return [{type:'run',xo:168},tr('rsit',{xo:spotX('nose'),yo:noseSeatY(),tilt:noseTilt(),nu:1,dur:1.1,face:1,after:()=>{a.k='nose';a.goNose=0;}})];}]);
+  }else if(a.k==='top'){
+    opts.push([2,()=>[tr(gp(),{yo:ZLEV.gap,dur:.9,after:()=>{a.k='gap';}})]]);
+    opts.push([2,()=>[tr('rrec',{xo:edgeRear(m),yo:ZLEV.roof,dur:.8,after:()=>{a.k='roof';}}),{type:'run',xo:spotX('roof',m)+zr(-70,70)},settle()]]);
+    if(free(m-1))opts.push([1.6,()=>{a.rsv=m-1;return [tr('rrec',{xo:edgeFront(m),yo:ZLEV.roof,dur:.8,after:()=>{a.k='roof';}}),{type:'run',xo:spotX('roof',m-1)+zr(-70,70)},settle()];}]);
+    opts.push([1,()=>[tr(zpick(['tdangle','tcurl']),{dur:.7})]]);
+  }else if(a.k==='gap'){
+    opts.push([3,()=>[tr(tp(),{yo:ZLEV.top,dur:1,after:()=>{a.k='top';}})]]);
+    opts.push([1,()=>[tr(gp(),{dur:.7})]]);
+  }else if(a.k==='nose'){
+    opts.push([1,()=>[tr('rrec',{xo:168,yo:roofY(168),tilt:0,nu:0,dur:1.1,face:-1,after:()=>{a.k='roof';}}),{type:'run',xo:spotX('roof',1)+zr(-40,40)},settle()]]);
+  }
+  if(!opts.length)return [];
+  let tot=0;for(const o of opts)tot+=o[0];let r=Math.random()*tot;
+  for(const o of opts){r-=o[0];if(r<=0)return o[1]();}
+  return opts[0][1]();
+}
+function snapActor(a){
+  const st=a.cur;
+  if(st){
+    if(st.type==='run'){a.xo=st.xo;a.yo=ZLEV.roof;a.pose=clonePose(ZP.rsit);}
+    else{a.pose=clonePose(st.pose);if(st.xo!==undefined)a.xo=st.xo;if(st.yo!==undefined)a.yo=st.yo;if(st.tilt!==undefined)a.tilt=st.tilt;if(st.nu!==undefined)a.nu=st.nu;if(st.after)st.after();}
+  }
+  a.cur=null;a.steps=[];a.rsv=0;a.goNose=0;a.linger=1;
+}
+function updateActors(dt){
+  if(!intruder){actors=[];lingering=[];return;}
+  const want=marks();
+  actors=actors.filter(a=>want.includes(a.n)||a.cur||a.steps.length);
+  for(const n of want)if(!actors.some(a=>a.n===n))actors.push(makeActor(n));
+  const all=actors.concat(lingering);
+  if(done&amp;&amp;reported)for(const a of all){
+    if(a.fake||a.arr)continue;
+    a.arr=1;a.arrT=0;a.cur=null;a.steps=[];a.goNose=0;a.rsv=0;
+    startStep(a,{type:'tr',pose:ZP.hup,xo:spotX('roof',a.n)+zr(-30,30),yo:309,tilt:0,nu:0,dur:1.7,face:a.f,after:()=>{a.arrDone=1;}});
+  }
+  for(const a of all){
+    if(a.fake)continue;
+    if(a.arr)a.arrT+=dt;
+    else if(reported||done||lingering.includes(a))continue;
+    if(!a.cur){
+      if(a.arr)continue;
+      if(a.steps.length)startStep(a,a.steps.shift());
+      else{a.wait-=dt;if(a.wait<=0){a.steps=planActor(a);a.wait=a.k==='nose'?zr(7,12):zr(2.5,6);if(a.steps.length)startStep(a,a.steps.shift());}
+      }
+    }
+    if(a.cur){
+      const st=a.cur;a.t+=dt;const u=Math.min(1,a.t/a.dur);
+      if(st.type==='run'){
+        a.ph+=dt*19;a.xo=zlerp(a.from.xo,st.xo,u);a.pose=runPose(a.ph);
+        let arc=0;if(st.jump){const m0=carAt(a.from.xo);const gl=-(Math.max(m0,carAt(st.xo))-1)*GAP+CAR;const q=(a.xo-gl)/(GAP-CAR);if(q>0&amp;&amp;q<1)arc=16*Math.sin(Math.PI*q);}
+        a.yo=roofY(a.xo)-arc;
+        if(u>=1){a.cur=null;a.rsv=0;}
+      }else{
+        const e=zease(u);a.pose=lerpPose(a.from.pose,st.pose,e);
+        a.xo=zlerp(a.from.xo,st.xo!==undefined?st.xo:a.from.xo,e);
+        a.yo=zlerp(a.from.yo,st.yo!==undefined?st.yo:a.from.yo,e);
+        a.tilt=zlerp(a.from.tilt,st.tilt!==undefined?st.tilt:a.from.tilt,e);
+        a.nu=zlerp(a.from.nu,st.nu!==undefined?st.nu:a.from.nu,e);
+        if(u>=1){a.cur=null;a.pose=clonePose(st.pose);if(st.after)st.after();a.rsv=0;}
+      }
+      // принадлежность вагону меняется, когда он пересёк границу
+      const nn=carAt(a.xo);if(!a.arr&amp;&amp;nn!==a.n&amp;&amp;!all.some(b=>b!==a&amp;&amp;b.n===nn)){
+        const i=spots.indexOf(a.n);if(i>=0)spots[i]=nn;const j=found.indexOf(a.n);if(j>=0)found[j]=nn;a.n=nn;
+      }
+    }else{
+      // лёгкое «дыхание» в покое
+      a.nu=a.k==='nose'?1:a.nu;
+    }
+  }
+}
+
+function zaceper(a,head,ok){
+  const n=a.id||1,z={k:a.k,f:a.f},P=a.pose,cx=head+a.xo,by=a.yo,lie=P.a<-1;
   const t=performance.now()/1000,sh=Math.sin(t*9+cx)*(speed>5?1.4:.4),fast=speed>25;
   const SK='#caa184',SKD='#b08a70',bt=n%3,bag=(n*5+1)%4,plainShoe=(n*7)%3===0,chkBelt=n%3===1,bucket=n%2===0;
   const PC=bt===1?'#4b5240':'#1a1c20',POL=bt===1?'#232a1b':'#07080a';
@@ -987,9 +1121,9 @@ function zaceper(cx,z,ok,n){
     const q=.82,cx2=S[0]+(h[0]-S[0])*q,cy2=S[1]+(h[1]-S[1])*q;line('#0b0c0f',5.6,cx2,cy2,h[0],h[1]);
     circ(h[0],h[1],2.5,SK);circ(h[0]+.9,h[1]-1.6,1,SK);line('#a9826a',.6,h[0]-1.2,h[1]+.4,h[0]+.8,h[1]+1.6);
   };
-  x.save();x.translate(cx,by);x.scale(1.2,1.2);
+  x.save();x.translate(cx,by);x.scale(.96,.96);x.rotate(a.tilt||0);
   if(z.k==='gap'){x.shadowColor='rgba(190,215,255,.45)';x.shadowBlur=3;}
-  if(z.p!=='ghang'){x.fillStyle='rgba(0,0,0,.2)';x.beginPath();x.ellipse(P.H[0]+(lie?-4:6),1,lie?36:22,2.4,0,0,6.283);x.fill();}
+  if(!(z.k==='gap'&amp;&amp;P.H[1]<-18)&amp;&amp;!a.tilt){x.fillStyle='rgba(0,0,0,.2)';x.beginPath();x.ellipse(P.H[0]+(lie?-4:6),1,lie?36:22,2.4,0,0,6.283);x.fill();}
   if(z.k!=='gap'&amp;&amp;fast)for(let i=0;i<3;i++)line('#ffffff88',1.5,-44-i*8,-14-i*5,-20-i*8,-14-i*5);
   x.scale(z.f,1);
   // рюкзак
@@ -1005,6 +1139,7 @@ function zaceper(cx,z,ok,n){
     line('#0c0d10',2,-9,-24+sh*.4,-4,-22+sh*.4);
   }
   x.restore();
+  if(P.K2){leg(hx,hy,P.K2[0],P.K2[1],P.F2[0],P.F2[1]);shoe(P.F2[0]+1,P.F2[1]+1);}
   leg(hx,hy,P.K[0],P.K[1],P.F[0],P.F[1]);shoe(P.F[0]+1,P.F[1]+1);
   // корпус
   x.save();x.translate(hx,hy);x.rotate(P.a);
@@ -1046,7 +1181,8 @@ function zaceper(cx,z,ok,n){
   // руки
   [[-5,P.hA],[5,P.hB]].forEach(([lx,h],i)=>{const S=W(lx,-22);arm(S,h,i);});
   x.restore();
-  const rx=cx+z.f*P.ring[0]*1.2,ry=by+P.ring[1]*1.2,R=P.ring[2]*1.2;
+  const rx=cx+z.f*P.ring[0]*.96,ry=by+P.ring[1]*.96,R=P.ring[2]*.96;
+  if(a.arrDone)return;
   x.strokeStyle=ok?'#2bd36f':'rgba(255,68,51,'+(.55+.4*Math.sin(t*6))+')';x.lineWidth=2;x.beginPath();x.arc(rx,ry,R,0,6.283);x.stroke();
   text(ok?'✓':'!',rx,ry-R-6,18,ok?'#2bd36f':'#ff4433');
 }
@@ -1475,6 +1611,61 @@ function weatherFx(L=0,T=0,Wd=640,H=262){
   else{x.fillStyle='#4a5c7020';x.fillRect(0,0,640,262);x.strokeStyle='#e8f2fcaa';x.lineWidth=1;const t=performance.now()/40;for(let i=0;i<70;i++){const X=(i*53+t*2)%700-30,Y=(i*37+t*9)%270;x.beginPath();x.moveTo(X,Y);x.lineTo(X-5,Y+14);x.stroke();}}
   x.restore();
 }
+// вид от первого лица: зацепер сидит спиной к нам на носу, виден через лобовое
+function noseGuyFP(){
+  if(!intruder)return;
+  const a=actors.find(b=>b.nu>.01);if(!a)return;
+  const n=a.id||1,u=zease(a.nu),t=performance.now()/1000,fast=speed>25;
+  const bag=(n*5+1)%4,bucket=n%2===0,bt=n%3;
+  const sw=Math.sin(t*9)*(speed>5?2.4:.5)+Math.sin(t*2.1)*1.4,lean=speed>5?Math.min(.07,speed/400):0;
+  const HD='#17191d',SK='#caa184',SKD='#b08a70';
+  x.save();
+  x.translate(320+sw,292-(1-u)*340);x.rotate(lean*.4+Math.sin(t*1.7)*.01);
+  const ol=(c,w,x1,y1,x2,y2)=>{line('#06070a',w+3,x1,y1,x2,y2);line(c,w,x1,y1,x2,y2);};
+  // руки: держится за стекло
+  const hand=(hx,hy,sg)=>{circ(hx,hy,11,'#06070a');circ(hx,hy,9.6,SK);for(let i=0;i<4;i++)circ(hx+sg*(-3+i*3.4),hy-9+Math.abs(i-1.5)*1.6,3.2,SK);circ(hx-sg*9,hy+1,3.4,SK);};
+  ol('#1c1f25',19,-44,-78,-86,-112);ol('#1c1f25',19,44,-78,86,-112);
+  line('#0b0c0f',22,-76,-104,-88,-114);line('#0b0c0f',22,76,-104,88,-114);
+  hand(-94,-120,-1);hand(94,-120,1);
+  // корпус
+  const tg=x.createLinearGradient(-48,0,48,0);tg.addColorStop(0,'#363a42');tg.addColorStop(.5,'#1d1f24');tg.addColorStop(1,'#101114');
+  rr(-50,-96,100,108,20,'#06070a');rr(-48,-94,96,104,18,tg);
+  line('#2d3139',2,0,-84,0,-10);
+  if(fast){const fl=Math.sin(t*34)*5;poly('#15171b',-46,-6,-62-fl,4+fl*.4,-46,10);poly('#15171b',46,-6,62+fl,4+fl*.4,46,10);}
+  // рюкзак / сумка
+  if(bag===0){
+    x.save();x.beginPath();x.roundRect(-34,-84,68,84,17);x.clip();x.fillStyle='#f2f2f2';x.fillRect(-34,-84,68,84);x.fillStyle='#111';
+    for(let r=0;r<5;r++)for(let c=0;c<4;c++)if((r+c)%2===0)x.fillRect(-34+c*17,-84+r*17,17,17);
+    x.restore();x.strokeStyle='#1b1d22';x.lineWidth=2;x.beginPath();x.roundRect(-34,-84,68,84,17);x.stroke();
+    ol('#0c0d10',7,-26,-96,-30,-48);ol('#0c0d10',7,26,-96,30,-48);rr(-8,-92,16,7,3,'#0c0d10');
+  }else if(bag===1){
+    rr(-35,-85,70,86,18,'#050506');rr(-33,-83,66,82,17,'#14161a');rr(-24,-44,48,34,8,'#1d2025');line('#2d3037',1.5,-22,-44,22,-44);
+    ol('#0c0d10',7,-26,-96,-30,-48);ol('#0c0d10',7,26,-96,30,-48);rr(-8,-92,16,7,3,'#0c0d10');
+  }else if(bag===2){
+    ol('#0c0d10',8,30,-92,-36,-14);
+    rr(26,-40,44,36,6,'#050506');rr(28,-38,40,32,5,'#23262c');rr(28,-38,40,14,5,'#2d3038');
+    for(const [ex,ey] of [[38,-26],[56,-33],[48,-18]]){x.fillStyle='#f2f2f2';x.beginPath();x.ellipse(ex,ey,6.5,4,0,0,6.283);x.fill();circ(ex,ey,2.3,'#111');}
+  }else{
+    line('#2d3139',2,-30,-70,-34,-20);line('#2d3139',2,30,-70,34,-20);
+  }
+  // капюшон сзади, шея, голова
+  rr(-32,-118,64,34,16,'#0f1013');line('#1c1e23',2,0,-116,0,-90);
+  rr(-8,-108,16,14,5,SKD);
+  circ(0,-136,26,'#06070a');circ(0,-136,24.5,'#2a1d14');x.fillStyle='#3a2a1d';x.beginPath();x.ellipse(-6,-146,12,7,-.3,0,6.283);x.fill();
+  circ(-26,-134,6,SKD);circ(26,-134,6,SKD);
+  if(bucket){
+    x.fillStyle='#06070a';x.beginPath();x.ellipse(0,-140,46,11,0,0,6.283);x.fill();x.fillStyle='#0d0e11';x.beginPath();x.ellipse(0,-140,44,9.5,0,0,6.283);x.fill();
+    rr(-26,-176,52,40,16,'#101114');line('#23262c',2,-26,-148,26,-148);
+  }else{
+    rr(-28,-172,56,44,18,'#06070a');rr(-26,-170,52,40,17,'#101114');
+    line('#23262c',1.6,0,-170,0,-136);line('#23262c',1.4,-14,-166,-18,-138);line('#23262c',1.4,14,-166,18,-138);circ(0,-171,3,'#23262c');
+    rr(-14,-134,28,7,3,'#23262c');
+  }
+  // шнурки капюшона на ветру
+  if(speed>5){const fl=Math.sin(t*26)*3;line('#d9dde3',2,-12,-92,-16-fl,-70);line('#d9dde3',2,12,-92,16+fl,-70);}
+  x.restore();
+}
+
 function cab(){
   const sky=x.createLinearGradient(0,0,0,HOR);sky.addColorStop(0,'#7fa8d0');sky.addColorStop(1,'#e3ebf0');x.fillStyle=sky;x.fillRect(0,0,640,HOR);
   for(let i=0;i<4;i++){x.fillStyle='#ffffff99';x.beginPath();x.ellipse(80+i*170,34+i%2*30,46,11,0,0,6.283);x.fill();}
@@ -1532,6 +1723,7 @@ function cab(){
     if(!st.k){x.strokeStyle=Math.floor(performance.now()/300)%2?'#ff3b2f':'#ffb02f';x.lineWidth=2.5;x.strokeRect(p[0]-h*.45,p[1]-h*1.15,h*.9,h*1.25);}
   }}
   weatherFx();
+  noseGuyFP();
   // кабина
   const dot=(X,Y,r,c)=>{x.fillStyle=c;x.beginPath();x.arc(X,Y,r,0,6.283);x.fill();};
   const label=(t,X,Y,size,c,al='center')=>{x.textAlign=al;x.fillStyle=c;x.font=size+'px sans-serif';x.fillText(t,X,Y);};
@@ -2476,10 +2668,16 @@ function draw(){
     if(st&amp;&amp;st.id==='person')walker(NOSE+104+pan,309,70,st.k);
   }
   if(helper.out)uniform(NOSE+pan-120-Math.min(1,helper.t/4)*260,298,62);
-  if(intruder)marks().forEach(n=>{
-    const X0=head-(n-1)*GAP,ok=found.indexOf(n)>=0,z=zpl(n);
-    zaceper(z.k==='roof'?X0+CAR*.5+z.j:X0+CAR+(GAP-CAR)/2,z,ok,n);
-  });
+  if(intruder){
+    for(const a of lingering.concat(actors)){const cx=head+a.xo;if(cx<-140||cx>780)continue;zaceper(a,head,a.linger||found.indexOf(a.n)>=0);}
+    // наряд ТБ идёт к каждому задержанному
+    for(const a of lingering.concat(actors)){
+      if(!a.arr)continue;const wk=Math.max(0,1.9-a.arrT),ox=head+a.xo+34+wk*230;if(ox<-60||ox>720)continue;
+      const bob=wk>0?Math.abs(Math.sin(performance.now()/110))*2:0;
+      x.save();x.translate(ox,309-bob);x.scale(.8,.8);person(0,0,{tb:true});x.restore();
+      if(a.arrDone){rr(head+a.xo-30,309-82,60,14,7,'#0b0d12cc');text('ЗАДЕРЖАН',head+a.xo,309-72,9,'#fff');}
+    }
+  }
   for(let X=mod(-W()*K*1.5+pan*1.5,90)-90;X<660;X+=90){const m=mAt(X);if(urban(m)>.4||nearWater(m))continue;x.fillStyle='#3f5a2c';x.beginPath();x.ellipse(X,360,26,9+(speed>30?0:3),0,0,6.283);x.fill();}
   frontFence();
   if(speed>30)for(let i=0;i<8;i++)line('#ffffff55',1,mod(i*83-W()*K*2,700)-60,120+i*23,mod(i*83-W()*K*2,700)-60+(speed-25)*2,120+i*23);
@@ -2536,7 +2734,7 @@ function frame(now){
     if(!ev&amp;&amp;speed===0&amp;&amp;pos>20&amp;&amp;!keys.gas&amp;&amp;Math.abs(target-pos)<40)finish();
     else if(pos>target+40){if(sapsan&amp;&amp;!isStop(station))nextLeg();else skipPlatform();}
   }
-  rules(dt);soundStep();draw();requestAnimationFrame(frame);
+  rules(dt);updateActors(dt);soundStep();draw();requestAnimationFrame(frame);
 }
 window.state=()=>({pos,speed,target,done,score,intruder,reported,gas:lever.gas,brake:lever.brake,station});
 let sure=0;
